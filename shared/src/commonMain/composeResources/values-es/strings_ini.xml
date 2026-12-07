@@ -246,4 +246,18 @@
     <string name="ini_set_paused_until">En pausa hasta el %1$s</string>
     <string name="ini_set_pause_remove">Quitar pausa</string>
     <string name="ini_set_pause_ok">Pausar</string>
+    <!-- Aviso tras un parón y días de gimnasio (v2.25) -->
+    <plurals name="ini_home_break_title">
+        <item quantity="one">Llevas %1$d día sin entrenar</item>
+        <item quantity="other">Llevas %1$d días sin entrenar</item>
+    </plurals>
+    <plurals name="ini_home_break_body">
+        <item quantity="one">Puedes seguir por el día %2$d o empezar el reto de cero. El día que llevas sigue contando en tus días de gimnasio.</item>
+        <item quantity="other">Puedes seguir por el día %2$d o empezar el reto de cero. Los %1$d días que llevas siguen contando en tus días de gimnasio.</item>
+    </plurals>
+    <string name="ini_home_break_continue">Seguir por el día %1$d</string>
+    <plurals name="ini_home_gym_days">
+        <item quantity="one">%1$d día de gimnasio en total</item>
+        <item quantity="other">%1$d días de gimnasio en total</item>
+    </plurals>
 </resources>

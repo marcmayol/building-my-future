@@ -44,6 +44,7 @@ por `adb` (Wear OS no permite instalarlo desde el móvil fuera de Play Store).
 **Seguimiento y motivación**
 - **Estadísticas**: resumen (racha actual y máxima, días completados, tiempo total, series y **kilos movidos**), **gráfica de progresión de peso** por ejercicio con vista de **fuerza estimada (1RM)** —que es la única forma de comparar días con esquemas distintos—, **constancia** (entrenos por semana + mapa de calor tipo calendario) y **records personales**.
 - **Mapa muscular**: qué trabaja cada ejercicio (en su ficha y, durante el descanso, el de lo que viene), qué toca hoy en la ficha del día y —en Estadísticas— **lo que se ha llevado cada músculo en los últimos siete días**, contado en series. Es lo único que dice si vas compensado o llevas tres semanas sin tocar pierna.
+- **Volver a empezar sin perder nada**: tras un viaje o un parón puedes volver al día 1 desde *Mis planes*, y si llevas dos semanas sin entrenar la portada te lo ofrece. Los días que llevabas quedan en *Resultados* como intento anterior, con sus logros y sus pesos, y desde el segundo intento la portada y las estadísticas añaden en pequeño tus **días de gimnasio en total**.
 - **Logros / hitos** del reto con celebración al desbloquearlos (y sorpresa al completar los 100 días 🏆).
 - **Mis pesos**: el peso de referencia de cada máquina —el **más alto** que has movido en ella—, siempre a mano.
 - **Resultados**: histórico de cada día con su duración y los pesos de cada ejercicio, **serie a serie** ("10 · 12 · 11 kg"), incluido lo que apuntes al acabar un entreno libre.

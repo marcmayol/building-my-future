@@ -488,6 +488,28 @@ class PlanViewModel(private val app: PlatformContext) : ViewModel() {
         }
     }
 
+    /**
+     * Volver a empezar el reto a medias (tras un viaje, un parón, una lesión). Los días hechos
+     * se guardan como intento anterior y el reto vuelve al día 1; el historial, los pesos y los
+     * logros ganados se quedan. Con un entreno en marcha no se hace: lo impide la interfaz.
+     */
+    fun startOver() {
+        if (_active.value != null) return
+        val nueva = _progress.value.startedOver(ahoraMs())
+        _progress.value = nueva
+        viewModelScope.launch {
+            repo.save(nueva)
+            WearBridge.publishState(app, null, nextDay = nextDay())
+        }
+    }
+
+    /** Cierra el aviso de «llevas X días sin entrenar» hasta el próximo parón. */
+    fun dismissBreakNotice() {
+        val cerrado = _progress.value.copy(breakNoticeDismissedAt = ahoraMs())
+        _progress.value = cerrado
+        viewModelScope.launch { repo.save(cerrado) }
+    }
+
     /** Vuelve a preguntar las cuatro cosas para elegir otro plan (el mismo asistente del inicio). */
     fun askAdvisorAgain() {
         _needsWelcome.value = true

@@ -247,4 +247,18 @@
     <string name="ini_set_paused_until">Paused until %1$s</string>
     <string name="ini_set_pause_remove">Remove pause</string>
     <string name="ini_set_pause_ok">Pause</string>
+    <!-- Long-break notice and gym days (v2.25) -->
+    <plurals name="ini_home_break_title">
+        <item quantity="one">%1$d day without training</item>
+        <item quantity="other">%1$d days without training</item>
+    </plurals>
+    <plurals name="ini_home_break_body">
+        <item quantity="one">You can carry on from day %2$d or start the challenge over. The day you've done still counts towards your gym days.</item>
+        <item quantity="other">You can carry on from day %2$d or start the challenge over. The %1$d days you've done still count towards your gym days.</item>
+    </plurals>
+    <string name="ini_home_break_continue">Carry on from day %1$d</string>
+    <plurals name="ini_home_gym_days">
+        <item quantity="one">%1$d gym day in total</item>
+        <item quantity="other">%1$d gym days in total</item>
+    </plurals>
 </resources>

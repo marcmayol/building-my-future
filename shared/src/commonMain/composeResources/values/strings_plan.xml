@@ -178,4 +178,11 @@
         <item quantity="one">This phase's days repeat for %1$d week.</item>
         <item quantity="other">This phase's days repeat for %1$d weeks.</item>
     </plurals>
+    <!-- Starting the challenge over midway (v2.25) -->
+    <string name="plan_start_over">Start over</string>
+    <string name="plan_start_over_title">Back to day 1</string>
+    <plurals name="plan_start_over_body">
+        <item quantity="one">The challenge counts again from day 1. The day you've done isn't deleted: it stays in Results as a previous attempt, and your achievements, weights and workouts stay as they are.</item>
+        <item quantity="other">The challenge counts again from day 1. The %1$d days you've done aren't deleted: they stay in Results as a previous attempt, and your achievements, weights and workouts stay as they are.</item>
+    </plurals>
 </resources>

@@ -85,6 +85,10 @@ fun StatisticsScreen(
     val history by viewModel.history.collectAsState()
 
     val summary = remember(progress, history) { Statistics.summary(progress, history) }
+    // Solo con más de un intento: con uno, los días de gimnasio son los del reto.
+    val gymDays = remember(progress, history) {
+        if (progress.hasSeveralAttempts) Statistics.gymDays(progress, history) else null
+    }
     val progression = remember(progress) { Statistics.weightProgression(progress) }
     val oneRm = remember(progress) { Statistics.oneRmProgression(progress) }
     // La carga por musculo sale de los dias ENTRENADOS esta semana, no de los marcados: un
@@ -167,7 +171,7 @@ fun StatisticsScreen(
 
             when (tab) {
                 0 -> {
-                    item { SummarySection(summary, volume) }
+                    item { SummarySection(summary, volume, gymDays) }
                     item { WeeklySection(weeks) }
                     item { RecordsSection(records, longest, productive) }
                 }
@@ -259,14 +263,15 @@ private fun WeeklySection(weeks: List<Statistics.WeekCount>) {
 // ------------------------------------------------------------------ Resumen global
 
 @Composable
-private fun SummarySection(s: Statistics.Summary, volume: Float) {
+private fun SummarySection(s: Statistics.Summary, volume: Float, gymDays: Int? = null) {
     Column {
         // La racha y la mejor racha ya viven en el héroe: repetirlas aquí era decir lo mismo
         // dos veces en la misma pantalla.
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             StatTile(
                 value = "${s.completedDays}/${s.totalDays}",
-                label = stringResource(Res.string.est_dias_porcentaje, s.percent),
+                label = if (gymDays != null) stringResource(Res.string.est_dias_reto_porcentaje, s.percent)
+                else stringResource(Res.string.est_dias_porcentaje, s.percent),
                 modifier = Modifier.weight(1f)
             )
             StatTile(
@@ -274,6 +279,16 @@ private fun SummarySection(s: Statistics.Summary, volume: Float) {
                 label = if (s.extraWorkouts > 0) stringResource(Res.string.est_entrenos_extra, s.extraWorkouts)
                 else stringResource(Res.string.est_entrenos),
                 modifier = Modifier.weight(1f)
+            )
+        }
+        // Los días de gimnasio, pequeños y debajo: lo que manda es el reto.
+        if (gymDays != null && gymDays > 0) {
+            Spacer(Modifier.height(Space.x1))
+            Text(
+                pluralStringResource(Res.plurals.est_dias_gimnasio, gymDays, gymDays),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = Space.x1)
             )
         }
         Spacer(Modifier.height(12.dp))

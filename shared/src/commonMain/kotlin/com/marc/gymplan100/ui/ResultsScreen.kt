@@ -8,6 +8,11 @@ import com.marc.gymplan100.plataforma.plataforma
 import com.marc.gymplan100.plataforma.formatearFecha
 import com.marc.gymplan100.plataforma.platformContext
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.marc.gymplan100.data.PastAttempt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -85,6 +90,7 @@ fun ResultsScreen(
     val healthGranted by viewModel.healthGranted.collectAsState()
     LaunchedEffect(Unit) { viewModel.refreshHealthPermissions() }
     val pedirPermisosSalud = plataforma.rememberPedirPermisosSalud { viewModel.refreshHealthPermissions() }
+    var intentoAbierto by remember { mutableStateOf<Int?>(null) }
 
     Scaffold(
         topBar = {
@@ -129,7 +135,7 @@ fun ResultsScreen(
                 }
             }
 
-            if (completed.isEmpty() && extras.isEmpty()) {
+            if (completed.isEmpty() && extras.isEmpty() && progress.pastAttempts.isEmpty()) {
                 item {
                     Text(
                         stringResource(Res.string.est_resultados_vacio),
@@ -146,6 +152,51 @@ fun ResultsScreen(
                 ResultBlock(dayNumber, record, progress)
             }
 
+            // Los intentos anteriores del reto (al volver a empezar o al repetir el plan), del
+            // más nuevo al más antiguo y plegados: lo que se mira es el intento actual.
+            if (progress.pastAttempts.isNotEmpty()) {
+                item {
+                    Text(
+                        stringResource(Res.string.est_intentos_anteriores_titulo),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = Space.x2)
+                    )
+                }
+                val intentos = progress.pastAttempts.withIndex().reversed()
+                for ((indice, intento) in intentos) {
+                    val abierto = indice == intentoAbierto
+                    item(key = "intento-$indice") {
+                        AttemptHeader(
+                            number = indice + 1,
+                            attempt = intento,
+                            expanded = abierto,
+                            onToggle = { intentoAbierto = if (abierto) null else indice }
+                        )
+                    }
+                    if (abierto) {
+                        val dias = intento.completedDays
+                            .filter { it in 1..PlanData.TOTAL_DAYS }
+                            .sorted()
+                            .let { if (newestFirst) it.reversed() else it }
+                        // ResultBlock lee los pesos del progreso: se le da el de ese intento.
+                        val delIntento = progress.copy(
+                            completedDays = intento.completedDays,
+                            logs = intento.logs
+                        )
+                        items(dias, key = { "intento-$indice-$it" }) { dayNumber ->
+                            val record = history
+                                .filter {
+                                    it.dayNumber == dayNumber && !it.extra &&
+                                        it.endMillis in intento.startedAt..intento.endedAt
+                                }
+                                .maxByOrNull { it.endMillis }
+                            ResultBlock(dayNumber, record, delIntento)
+                        }
+                    }
+                }
+            }
+
             if (extras.isNotEmpty()) {
                 item {
                     Text(
@@ -160,6 +211,61 @@ fun ResultsScreen(
                 }
             }
         }
+    }
+}
+
+/** Cabecera de un intento anterior: número, fechas, días hechos y cómo acabó. */
+@Composable
+private fun AttemptHeader(
+    number: Int,
+    attempt: PastAttempt,
+    expanded: Boolean,
+    onToggle: () -> Unit
+) {
+    val pattern = stringResource(Res.string.plan_date_short_pattern)
+    val dias = attempt.completedDays.count { it in 1..PlanData.TOTAL_DAYS }
+    val fechas = remember(attempt.startedAt, attempt.endedAt, pattern) {
+        val fin = formatearFecha(attempt.endedAt, pattern)
+        if (attempt.startedAt > 0L) "${formatearFecha(attempt.startedAt, pattern)} – $fin" else fin
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onToggle)
+            .heightIn(min = Touch.min)
+            .padding(Space.x4),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                stringResource(Res.string.est_intento_n, number),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                buildString {
+                    append(fechas)
+                    append(" · ")
+                    append(pluralStringResource(Res.plurals.est_intento_dias, dias, dias))
+                    append(" · ")
+                    append(
+                        stringResource(
+                            if (attempt.finished) Res.string.est_intento_terminado
+                            else Res.string.est_intento_reiniciado
+                        )
+                    )
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text(
+            stringResource(if (expanded) Res.string.est_intento_ocultar else Res.string.est_intento_ver),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = Space.x2)
+        )
     }
 }
 

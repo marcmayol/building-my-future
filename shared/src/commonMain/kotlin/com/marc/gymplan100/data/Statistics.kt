@@ -260,6 +260,48 @@ object Statistics {
         zone: TimeZone = TimeZone.currentSystemDefault()
     ): Set<LocalDate> = history.map { millisToDate(it.endMillis, zone) }.toSet()
 
+    // ------------------------------------------------------- Días de gimnasio y parones
+
+    /**
+     * Todos los días que se ha ido a entrenar con este plan, con todos sus intentos: lo que
+     * no se pierde al volver a empezar el reto.
+     *
+     * Son los días de calendario con algún entreno guardado (del plan, extra o especial) más
+     * los días del plan marcados a mano, que no dejan entreno y por eso no tienen fecha. Un
+     * día del plan cuenta como «a mano» si en su intento no hay ningún entreno de ese día.
+     */
+    fun gymDays(
+        progress: ProgressState,
+        history: List<SessionRecord>,
+        zone: TimeZone = TimeZone.currentSystemDefault()
+    ): Int {
+        val conFecha = trainedDays(history, zone).size
+        val intentos = progress.pastAttempts.map { Triple(it.startedAt, it.endedAt, it.completedDays) } +
+            Triple(progress.startedAt, Long.MAX_VALUE, progress.completedDays)
+        val aMano = intentos.sumOf { (desde, hasta, dias) ->
+            dias.count { dia ->
+                dia in 1..PlanData.TOTAL_DAYS && history.none {
+                    it.dayNumber == dia && !it.extra && !it.special && it.routineId == null &&
+                        it.endMillis in desde..hasta
+                }
+            }
+        }
+        return conFecha + aMano
+    }
+
+    /** Días de calendario desde el último entreno guardado; null si no hay ninguno. */
+    fun daysSinceLastWorkout(
+        history: List<SessionRecord>,
+        zone: TimeZone = TimeZone.currentSystemDefault(),
+        today: LocalDate = Clock.System.todayIn(zone)
+    ): Int? {
+        val ultimo = history.maxOfOrNull { it.endMillis } ?: return null
+        return (today.toEpochDays() - millisToDate(ultimo, zone).toEpochDays()).coerceAtLeast(0)
+    }
+
+    /** A partir de cuántos días sin entrenar se ofrece volver a empezar el reto. */
+    const val LONG_BREAK_DAYS = 14
+
     /** Cuenta entrenos cuya fecha cae en el rango [from, to] inclusive. */
     fun workoutsBetween(
         history: List<SessionRecord>,

@@ -178,8 +178,33 @@ data class ProgressState(
      * Vueltas ya terminadas. Mantenimiento y Movilidad están pensados para darlas: al
      * empezar otra, los días se vacían pero esto sube y el historial de entrenos se queda.
      */
-    val rounds: Int = 0
+    val rounds: Int = 0,
+    /**
+     * Los intentos anteriores de este plan, del más antiguo al más nuevo.
+     *
+     * Volver a empezar (porque el plan se terminó o porque se para un mes y se arranca de nuevo)
+     * vacía los días del reto, pero lo hecho no se tira: se guarda aquí con sus pesos día a día.
+     * De aquí salen los logros ya ganados, los «días de gimnasio» y los intentos de Resultados.
+     */
+    val pastAttempts: List<PastAttempt> = emptyList(),
+    /**
+     * Cuándo se cerró el aviso de «llevas X días sin entrenar» (0 = nunca). El aviso vuelve a
+     * salir solo tras otro parón: vale hasta el siguiente entreno.
+     */
+    val breakNoticeDismissedAt: Long = 0L
 ) {
+    /** Hay más de un intento: entonces, y solo entonces, se enseñan los días de gimnasio. */
+    val hasSeveralAttempts: Boolean get() = pastAttempts.isNotEmpty() || rounds > 0
+
+    /** El intento actual, como uno más, para mirarlo junto con los anteriores. */
+    private fun asAttempt(now: Long, finished: Boolean) = PastAttempt(
+        startedAt = startedAt,
+        endedAt = now,
+        completedDays = completedDays,
+        logs = logs,
+        finished = finished
+    )
+
     fun completedInPhase(phaseNumber: Int): Int =
         PlanData.daysOfPhase(phaseNumber).count { it.number in completedDays }
 
@@ -259,11 +284,28 @@ data class ProgressState(
      * que son lo que has aprendido a levantar y no se pierde por repetir el plan.
      */
     fun restartedFromScratch(now: Long): ProgressState = copy(
+        pastAttempts = pastAttempts + asAttempt(now, finished = true),
         completedDays = emptySet(),
         logs = emptyMap(),
         startedAt = now,
         finishedSeen = true,
         rounds = rounds + 1
+    )
+
+    /**
+     * Volver al día 1 sin haber terminado: tras un viaje o un parón, cuando cuesta retomar
+     * por el día 64. Los días hechos pasan a [pastAttempts] (no se pierden: siguen en los
+     * logros, en Resultados y en los días de gimnasio) y el reto vuelve a contar desde cero.
+     *
+     * No suma una vuelta: [rounds] cuenta planes **terminados**, y este no lo está.
+     */
+    fun startedOver(now: Long): ProgressState = copy(
+        pastAttempts = if (completedDays.isEmpty()) pastAttempts
+        else pastAttempts + asAttempt(now, finished = false),
+        completedDays = emptySet(),
+        logs = emptyMap(),
+        startedAt = now,
+        breakNoticeDismissedAt = now
     )
 
     /**
@@ -278,6 +320,21 @@ data class ProgressState(
         rounds = rounds + 1
     )
 }
+
+/**
+ * Un intento anterior del plan: los días que se hicieron y sus pesos, tal y como quedaron.
+ *
+ * [finished] distingue un plan terminado que se repitió de uno que se dejó a medias para
+ * volver a empezar. [startedAt] puede ser 0 en planes de antes de guardar la fecha de inicio.
+ */
+@Serializable
+data class PastAttempt(
+    val startedAt: Long = 0L,
+    val endedAt: Long = 0L,
+    val completedDays: Set<Int> = emptySet(),
+    val logs: Map<String, ExerciseLog> = emptyMap(),
+    val finished: Boolean = false
+)
 
 /**
  * Datos personales del usuario, y cada uno con su porqué:

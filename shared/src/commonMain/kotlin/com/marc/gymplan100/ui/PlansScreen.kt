@@ -125,6 +125,7 @@ fun PlansScreen(
 
     var showFormat by remember { mutableStateOf(false) }
     var planToDelete by remember { mutableStateOf<TrainingPlan?>(null) }
+    var confirmStartOver by remember { mutableStateOf<Int?>(null) }
 
     // Se abre el selector con todos los archivos a propósito: muchos gestores no etiquetan
     // los .json como application/json y filtrar por tipo los dejaría en gris, sin explicación.
@@ -234,7 +235,8 @@ fun PlansScreen(
                         viewModel.startDraft(plan.id)
                         onEditPlan()
                     },
-                    onDelete = { planToDelete = plan }
+                    onDelete = { planToDelete = plan },
+                    onStartOver = { dias -> confirmStartOver = dias }
                 )
             }
 
@@ -265,6 +267,17 @@ fun PlansScreen(
 
     if (showFormat) {
         FormatDialog(onDismiss = { showFormat = false })
+    }
+
+    confirmStartOver?.let { dias ->
+        StartOverDialog(
+            daysDone = dias,
+            onConfirm = {
+                viewModel.startOver()
+                confirmStartOver = null
+            },
+            onDismiss = { confirmStartOver = null }
+        )
     }
 
     planToDelete?.let { plan ->
@@ -309,7 +322,8 @@ private fun PlanCard(
     onSeeSummary: () -> Unit,
     onActivate: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onStartOver: (daysDone: Int) -> Unit = {}
 ) {
     val app = LocalAppColors.current
     val context = platformContext()
@@ -483,6 +497,15 @@ private fun PlanCard(
             // lo que pide quien pulsa "ver resumen".
             if (isActive && terminado) {
                 OutlinedButton(onClick = onSeeSummary) { Text(stringResource(Res.string.plan_see_summary)) }
+            }
+            // Volver al día 1 a medias: solo del plan que se sigue y con el reto (o la vuelta)
+            // empezado y sin acabar; acabado ya tiene su «otra vuelta» en el resumen. Con un
+            // entreno en marcha no: se quedaría colgando de un día que ya no toca.
+            if (isActive && enMarcha) {
+                OutlinedButton(
+                    onClick = { onStartOver(completedDays) },
+                    enabled = canSwitch
+                ) { Text(stringResource(Res.string.plan_start_over)) }
             }
             if (!plan.builtin) {
                 OutlinedButton(onClick = onEdit) { Text(stringResource(Res.string.plan_edit)) }

@@ -172,4 +172,20 @@
     <string name="est_grupo_cardio">Cardio</string>
     <string name="est_grupo_movilidad">Mobility</string>
     <string name="est_grupo_otros">Other</string>
+    <!-- Challenge attempts (v2.25) -->
+    <string name="est_dias_reto_porcentaje">challenge days · %1$d%</string>
+    <plurals name="est_dias_gimnasio">
+        <item quantity="one">%1$d gym day in total, across all your attempts</item>
+        <item quantity="other">%1$d gym days in total, across all your attempts</item>
+    </plurals>
+    <string name="est_intentos_anteriores_titulo">PREVIOUS ATTEMPTS</string>
+    <string name="est_intento_n">Attempt %1$d</string>
+    <string name="est_intento_terminado">Finished</string>
+    <string name="est_intento_reiniciado">Restarted</string>
+    <plurals name="est_intento_dias">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="est_intento_ver">See days</string>
+    <string name="est_intento_ocultar">Hide</string>
 </resources>

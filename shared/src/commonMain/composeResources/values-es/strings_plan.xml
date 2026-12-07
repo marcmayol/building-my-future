@@ -178,4 +178,11 @@
         <item quantity="one">Los días de esta fase se repiten %1$d semana.</item>
         <item quantity="other">Los días de esta fase se repiten %1$d semanas.</item>
     </plurals>
+    <!-- Volver a empezar el reto a medias (v2.25) -->
+    <string name="plan_start_over">Empezar de cero</string>
+    <string name="plan_start_over_title">Volver al día 1</string>
+    <plurals name="plan_start_over_body">
+        <item quantity="one">El reto vuelve a contar desde el día 1. El día que llevas no se borra: queda en Resultados como intento anterior, y tus logros, tus pesos y tus entrenos se quedan como están.</item>
+        <item quantity="other">El reto vuelve a contar desde el día 1. Los %1$d días que llevas no se borran: quedan en Resultados como intento anterior, y tus logros, tus pesos y tus entrenos se quedan como están.</item>
+    </plurals>
 </resources>

@@ -69,6 +69,7 @@ import com.marc.gymplan100.shared.*
 import com.marc.gymplan100.plataforma.RestReminder
 import com.marc.gymplan100.data.Phase
 import com.marc.gymplan100.data.PlanData
+import com.marc.gymplan100.data.Statistics
 import com.marc.gymplan100.ui.theme.AppLanguage
 import com.marc.gymplan100.ui.theme.LocalAppColors
 import com.marc.gymplan100.ui.theme.LocalAppTextStyles
@@ -101,6 +102,23 @@ fun HomeScreen(
     val nextDay = viewModel.nextDay()
     val nextTemplate = PlanData.dayByNumber(nextDay)?.template
     val currentPhase = PlanData.dayByNumber(nextDay)?.phase
+    val history by viewModel.history.collectAsState()
+
+    // Los días de gimnasio solo se enseñan cuando hay más de un intento: con uno solo serían
+    // los mismos que los del reto, dichos dos veces.
+    val gymDays = if (progress.hasSeveralAttempts) {
+        remember(progress, history) { Statistics.gymDays(progress, history) }
+    } else null
+
+    // Tras un parón largo, a mitad de reto, se ofrece volver al día 1. Cerrado vale hasta el
+    // siguiente entreno: si vuelve a haber parón, vuelve a salir.
+    val diasSinEntrenar = remember(history) { Statistics.daysSinceLastWorkout(history) }
+    val ultimoEntreno = history.maxOfOrNull { it.endMillis } ?: 0L
+    val showBreakNotice = activeSession == null &&
+        done in 1 until total &&
+        diasSinEntrenar != null && diasSinEntrenar >= Statistics.LONG_BREAK_DAYS &&
+        progress.breakNoticeDismissedAt < ultimoEntreno
+    var confirmStartOver by remember { mutableStateOf(false) }
 
     // Estado de optimización de batería: se reevalúa al volver a la pantalla.
     val context = platformContext()
@@ -302,6 +320,18 @@ fun HomeScreen(
             }
         }
 
+        if (showBreakNotice && diasSinEntrenar != null) {
+            item {
+                AvisoParon(
+                    daysOff = diasSinEntrenar,
+                    daysDone = done,
+                    nextDay = nextDay,
+                    onContinue = { viewModel.dismissBreakNotice() },
+                    onStartOver = { confirmStartOver = true }
+                )
+            }
+        }
+
         item {
             val session = activeSession
             if (session != null) {
@@ -359,7 +389,7 @@ fun HomeScreen(
         // Con el plan terminado la barra marcaría 100 % y repetiría lo que ya dice el héroe,
         // que además lleva la fecha de fin. Se calla.
         if (done < total || total == 0) {
-            item { ProgresoDelPlan(done = done, total = total) }
+            item { ProgresoDelPlan(done = done, total = total, gymDays = gymDays) }
         }
 
         // A un toque, sin pasar por el menú de especiales: hay quien no quiere rutina, solo
@@ -387,6 +417,16 @@ fun HomeScreen(
                 onClick = { onOpenPhase(phase.number) }
             )
         }
+    }
+    if (confirmStartOver) {
+        StartOverDialog(
+            daysDone = done,
+            onConfirm = {
+                viewModel.startOver()
+                confirmStartOver = false
+            },
+            onDismiss = { confirmStartOver = false }
+        )
     }
     // Franja del color del fondo bajo la barra de estado: la lista sigue pasando por debajo,
     // pero la hora y la batería no se pintan encima del texto al bajar.
@@ -574,7 +614,7 @@ private fun HeroHoy(
 
 /** El progreso del plan, en una sola lectura: cifra, porcentaje y cinta. */
 @Composable
-private fun ProgresoDelPlan(done: Int, total: Int) {
+private fun ProgresoDelPlan(done: Int, total: Int, gymDays: Int? = null) {
     val app = LocalAppColors.current
     val percent = if (total > 0) done * 100 / total else 0
     Column(modifier = Modifier.padding(top = Space.x2)) {
@@ -611,6 +651,61 @@ private fun ProgresoDelPlan(done: Int, total: Int) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        // En pequeño y a un lado: lo que se sigue es el reto; esto es solo para no olvidar
+        // todo lo entrenado en los intentos anteriores.
+        if (gymDays != null && gymDays > 0) {
+            Spacer(Modifier.height(Space.x1))
+            Text(
+                pluralStringResource(Res.plurals.ini_home_gym_days, gymDays, gymDays),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.End)
+            )
+        }
+    }
+}
+
+/**
+ * Tras un parón largo a mitad de reto: seguir por donde ibas o volver al día 1. Los botones
+ * van uno encima del otro para que con la letra grande no se partan.
+ */
+@Composable
+private fun AvisoParon(
+    daysOff: Int,
+    daysDone: Int,
+    nextDay: Int,
+    onContinue: () -> Unit,
+    onStartOver: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(Space.x4)) {
+            Text(
+                pluralStringResource(Res.plurals.ini_home_break_title, daysOff, daysOff),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(Modifier.height(Space.x1))
+            Text(
+                pluralStringResource(Res.plurals.ini_home_break_body, daysDone, daysDone, nextDay),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Space.x3))
+            Button(
+                onClick = onContinue,
+                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.primary)
+            ) { Text(stringResource(Res.string.ini_home_break_continue, nextDay)) }
+            Spacer(Modifier.height(Space.x2))
+            OutlinedButton(
+                onClick = onStartOver,
+                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth().heightIn(min = Touch.primary)
+            ) { Text(stringResource(Res.string.plan_start_over)) }
         }
     }
 }

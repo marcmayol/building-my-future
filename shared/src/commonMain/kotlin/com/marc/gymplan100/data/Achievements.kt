@@ -95,13 +95,28 @@ object Achievements {
     /** Logros del plan activo, del más fácil al más difícil. */
     val all: List<Achievement> get() = rules().map { it.achievement }
 
+    /**
+     * Un logro ganado en un intento anterior sigue ganado: volver a empezar el reto no quita
+     * los 50 días que ya se hicieron. Cada intento se mira por separado (no se suman).
+     */
+    private fun reached(rule: Rule, state: ProgressState): Boolean =
+        rule.unlocked(state) || state.pastAttempts.any { intento ->
+            rule.unlocked(
+                state.copy(
+                    completedDays = intento.completedDays,
+                    logs = intento.logs,
+                    pastAttempts = emptyList()
+                )
+            )
+        }
+
     fun unlockedIds(state: ProgressState): Set<String> =
-        rules().filter { it.unlocked(state) }.map { it.achievement.id }.toSet()
+        rules().filter { reached(it, state) }.map { it.achievement.id }.toSet()
 
     /** Logros que están desbloqueados en [after] pero no lo estaban en [before]. */
     fun newlyUnlocked(before: ProgressState, after: ProgressState): List<Achievement> {
         val prev = unlockedIds(before)
-        return rules().filter { it.unlocked(after) && it.achievement.id !in prev }.map { it.achievement }
+        return rules().filter { reached(it, after) && it.achievement.id !in prev }.map { it.achievement }
     }
 }
 
