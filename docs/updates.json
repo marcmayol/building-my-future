@@ -1,8 +1,8 @@
 {
-  "versionCode": 49,
-  "versionName": "2.24.1",
-  "url": "https://github.com/marcmayol/building-my-future/releases/download/v2.24.1/building-my-future-v2.24.1.apk",
-  "sha256": "58294f56a83cd711808bd045af18ea63f079ec0cd1310e8dc2c3da361433c67c",
-  "notas": "Arreglos: un descanso de más de una hora (al reanudar una sesión días después) se lee en horas y minutos, y la hora de la barra de estado ya no se pinta encima del texto al bajar en Inicio.",
+  "versionCode": 50,
+  "versionName": "2.25.0",
+  "url": "https://github.com/marcmayol/building-my-future/releases/download/v2.25.0/building-my-future-v2.25.0.apk",
+  "sha256": "b8039cddf43b41eeefc50b47b9e6547758c45ddae8e5b3be55701458089bb53b",
+  "notas": "Building My Future 2.25.0.",
   "check_horas": 24
 }
