@@ -598,7 +598,7 @@ class PlanViewModel(private val app: PlatformContext) : ViewModel() {
         done: Boolean? = null
     ) = update { state ->
         val key = "$day-$exerciseIndex"
-        val current = state.logs[key] ?: ExerciseLog()
+        val current = state.logForHandEntry(day, exerciseIndex)
         val updated = current.copy(
             weight = weight ?: current.weight,
             reps = reps ?: current.reps,
@@ -606,6 +606,7 @@ class PlanViewModel(private val app: PlatformContext) : ViewModel() {
         )
         // Si se registra peso, lo guardamos también como "peso actual" de ese ejercicio.
         val name = PlanData.dayByNumber(day)?.template?.exercises?.getOrNull(exerciseIndex)?.name
+            ?.let { current.nameFor(it) }
         val weights = if (weight != null && !name.isNullOrBlank()) {
             state.exerciseWeights + (name to weight)
         } else state.exerciseWeights
@@ -628,7 +629,8 @@ class PlanViewModel(private val app: PlatformContext) : ViewModel() {
         weight: String
     ) = update { state ->
         val key = "$day-$exerciseIndex"
-        val current = state.logs[key] ?: ExerciseLog()
+        // Con un cambio de ejercicio puesto, lo apuntado es de ese y no del del plan.
+        val current = state.logForHandEntry(day, exerciseIndex)
         val size = maxOf(totalSets, setIndex + 1, current.sets.size)
         val sets = List(size) { i ->
             val previo = current.sets.getOrNull(i) ?: SetLog()
@@ -662,7 +664,7 @@ class PlanViewModel(private val app: PlatformContext) : ViewModel() {
         reps: String
     ) = update { state ->
         val key = "$day-$exerciseIndex"
-        val current = state.logs[key] ?: ExerciseLog()
+        val current = state.logForHandEntry(day, exerciseIndex)
         val size = maxOf(totalSets, setIndex + 1, current.sets.size)
         val sets = List(size) { i ->
             val previo = current.sets.getOrNull(i) ?: SetLog()

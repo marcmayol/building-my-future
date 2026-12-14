@@ -1056,44 +1056,32 @@ private fun RestingContent(
                     label = if (nextIsNewExercise) stringResource(Res.string.ses_next_setup) else stringResource(Res.string.ses_next),
                     dark = dark
                 ) {
-                    Text(
-                        Contenido.t(nextExercise.name),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.height(Space.x1))
-                    if (nextIsNewExercise && nextIndex != null) {
-                        // Al cambiar de máquina es cuando se ve que no está (o que no la
-                        // tienes): junto a «Buscar la máquina» va «Alternativa», a un toque de
-                        // elegir otro. Etiqueta corta para que quepan los dos en una línea; con
-                        // la letra grande el segundo baja entero.
+                    // Al cambiar de máquina es cuando se ve que no está (o que no la tienes):
+                    // «Alternativa» va junto al nombre, a un toque de elegir otro. Ahí y no en
+                    // su propia línea: cada línea de más en esta tarjeta se la quita a la
+                    // ilustración de arriba, que con la letra al 130 % llegaba a desaparecer.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            stringResource(Res.string.ses_set_of_scheme, nextSetNumber, nextTotalSets, Contenido.esquema(nextExercise.scheme)),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Contenido.t(nextExercise.name),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
                         )
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            TextButton(onClick = { showNextGuide = true }) {
-                                Text(stringResource(Res.string.ses_find_machine), maxLines = 1)
-                            }
+                        if (nextIsNewExercise && nextIndex != null) {
                             TextButton(onClick = { showNextAlt = true }) {
                                 Text(stringResource(Res.string.ses_alt), maxLines = 1)
                             }
                         }
-                    } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                stringResource(Res.string.ses_set_of_scheme, nextSetNumber, nextTotalSets, Contenido.esquema(nextExercise.scheme)),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TextButton(onClick = { showNextGuide = true }) {
-                                Text(if (nextIsNewExercise) stringResource(Res.string.ses_find_machine) else stringResource(Res.string.ses_review))
-                            }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(Res.string.ses_set_of_scheme, nextSetNumber, nextTotalSets, Contenido.esquema(nextExercise.scheme)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = { showNextGuide = true }) {
+                            Text(if (nextIsNewExercise) stringResource(Res.string.ses_find_machine) else stringResource(Res.string.ses_review))
                         }
                     }
                     if (!nextIsTimed && !nextIsBodyweight) {

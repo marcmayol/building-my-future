@@ -51,6 +51,10 @@ data class ExerciseLog(
      */
     val doneAs: String = ""
 ) {
+    /** Hay algo apuntado: está marcado como hecho o lleva kilos o repeticiones. */
+    val hasContent: Boolean
+        get() = done || weight.isNotBlank() || reps.isNotBlank() || sets.any { !it.isEmpty }
+
     /** El nombre de lo que se hizo de verdad, sabiendo que el plan lo llama [planName]. */
     fun nameFor(planName: String): String = doneAs.trim().ifBlank { planName }
 
@@ -235,6 +239,18 @@ data class ProgressState(
                 .ifEmpty { exerciseSwaps[ex.name]?.trim().orEmpty() }
             if (otro.isEmpty() || otro == ex.name) null else i to otro
         }.toMap()
+    }
+
+    /**
+     * El registro del ejercicio [index] de [dayNumber] para apuntarlo a mano en la ficha del
+     * día. Si todavía no lleva nada y ese día hay un cambio de ejercicio puesto, queda apuntado
+     * como ese ([ExerciseLog.doneAs]): la ficha ya dice «Lo haces como aperturas», y sus kilos
+     * no pueden ir a parar al pec deck. Con algo ya apuntado no se toca: es lo que se hizo.
+     */
+    fun logForHandEntry(dayNumber: Int, index: Int): ExerciseLog {
+        val actual = logs["$dayNumber-$index"] ?: ExerciseLog()
+        if (actual.hasContent) return actual
+        return actual.copy(doneAs = swapsForDay(dayNumber)[index].orEmpty())
     }
 
     /**

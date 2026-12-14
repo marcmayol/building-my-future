@@ -197,7 +197,8 @@ fun DayScreen(
                     exercise = exercise,
                     totalSets = totalSets,
                     // Lo que se hizo de verdad ese día o, si no, el cambio que hay puesto.
-                    doneAs = log?.doneAs?.takeIf { it.isNotBlank() } ?: cambios[index],
+                    // Un registro vacío (se escribió y se borró) no cuenta como hecho.
+                    doneAs = log?.takeIf { it.hasContent }?.doneAs?.takeIf { it.isNotBlank() } ?: cambios[index],
                     rest = if (exercise.kind == ExerciseKind.CARDIO) null
                     else RestDefaults.between(exercise, yours = progress.yourRests, base = restBase).seconds,
                     // Lo apuntado serie a serie. Si el día viene de antes del desglose, el

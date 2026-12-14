@@ -205,7 +205,25 @@ data class ActiveSession(
     fun exerciseAt(index: Int): Exercise? {
         val delPlan = PlanData.dayByNumber(dayNumber)?.template?.exercises?.getOrNull(index) ?: return null
         val otro = swaps[index]?.trim().orEmpty()
-        return if (otro.isEmpty()) delPlan else delPlan.copy(name = otro)
+        return if (otro.isEmpty()) delPlan else delPlan.copy(name = otro, kind = swappedKind(delPlan.kind, otro))
+    }
+
+    /**
+     * Si lo que se hace en lugar del del plan lleva kilos. Cambiar un jalón por dominadas y que
+     * el descanso siguiera proponiendo kilos (o al revés, dominadas por jalón y no poder
+     * apuntarlos) era arrastrar el tipo del ejercicio que ya no se hace. Solo entre fuerza y
+     * peso corporal, y solo si se sabe qué es el nuevo: uno del catálogo por su material, o uno
+     * tuyo marcado «peso corporal». Lo demás se queda como venía.
+     */
+    private fun swappedKind(delPlan: ExerciseKind, otro: String): ExerciseKind {
+        if (delPlan != ExerciseKind.STRENGTH && delPlan != ExerciseKind.BODYWEIGHT) return delPlan
+        if (MyExercises.isBodyweight(otro)) return ExerciseKind.BODYWEIGHT
+        val material = ExerciseCatalog.all.firstOrNull { it.nombre == otro }?.material.orEmpty()
+        return when (material) {
+            "" , "cardio" -> delPlan
+            "bodyweight" -> ExerciseKind.BODYWEIGHT
+            else -> ExerciseKind.STRENGTH
+        }
     }
 
     /**

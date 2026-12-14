@@ -235,7 +235,53 @@ class ExerciseSwapTest {
         assertEquals(ida, json.decodeFromString<ProgressState>(json.encodeToString(ProgressState.serializer(), ida)))
     }
 
+    // --- Apuntar a mano en la ficha del día con un cambio puesto
+
+    @Test fun `lo apuntado a mano con un cambio puesto es de ese ejercicio`() {
+        val p = ProgressState().withDaySwap(dia.number, pecDeck, "Aperturas con mancuernas", remember = false)
+        val log = p.logForHandEntry(dia.number, pecDeck)
+        assertEquals("Aperturas con mancuernas", log.doneAs)
+        assertEquals("Aperturas con mancuernas", log.nameFor(nombrePlan))
+        // Sin cambio, el del plan, como siempre.
+        assertEquals(nombrePlan, ProgressState().logForHandEntry(dia.number, pecDeck).nameFor(nombrePlan))
+        // Y el recordado cuenta igual que el de un día.
+        val q = ProgressState(exerciseSwaps = mapOf(nombrePlan to "Cruce de poleas"))
+        assertEquals("Cruce de poleas", q.logForHandEntry(otroDia.number, pecDeckOtroDia).doneAs)
+    }
+
+    @Test fun `lo que ya estaba apuntado no cambia de ejercicio por poner un cambio despues`() {
+        val clave = "${dia.number}-$pecDeck"
+        val hecho = ProgressState(logs = mapOf(clave to com.marc.gymplan100.data.ExerciseLog(weight = "45", done = true)))
+            .withDaySwap(dia.number, pecDeck, "Aperturas con mancuernas", remember = false)
+        assertEquals("", hecho.logForHandEntry(dia.number, pecDeck).doneAs)
+        // Un registro vacío (se escribió y se borró) sí sigue al cambio que haya ahora.
+        val vacio = ProgressState(logs = mapOf(clave to com.marc.gymplan100.data.ExerciseLog(doneAs = "Cruce de poleas")))
+        assertEquals("", vacio.logForHandEntry(dia.number, pecDeck).doneAs)
+    }
+
     // --- El cambio en la sesión en marcha
+
+    @Test fun `cambiar a uno de peso corporal deja de pedir kilos, y al reves`() {
+        val s = sesion(mapOf(pecDeck to "Flexiones"))
+        assertTrue(s.exerciseAt(pecDeck)!!.withoutWeight)
+        assertEquals("", SessionEngine.weightForSet(s, mapOf("Flexiones" to "20", nombrePlan to "45")))
+        // Uno con carga sigue pidiéndolos, y uno que la app no conoce se queda como el del plan.
+        assertFalse(sesion(mapOf(pecDeck to "Aperturas con mancuernas")).exerciseAt(pecDeck)!!.withoutWeight)
+        assertFalse(sesion(mapOf(pecDeck to "Un invento mío")).exerciseAt(pecDeck)!!.withoutWeight)
+        // Al revés: uno de peso corporal del plan cambiado por una máquina.
+        val conCuerpo = PlanData.days.firstNotNullOfOrNull { d ->
+            d.template.exercises.indexOfFirst {
+                it.kind == com.marc.gymplan100.data.ExerciseKind.BODYWEIGHT &&
+                    !com.marc.gymplan100.data.isBodyweightScheme(it.scheme)
+            }.takeIf { it >= 0 }?.let { d to it }
+        }
+        assertNotNull(conCuerpo)
+        val (d, i) = conCuerpo!!
+        val t = ActiveSession(dayNumber = d.number, startMillis = 0L, exerciseIndex = i,
+            phase = SessionPhase.WORKING, swaps = mapOf(i to "Aperturas en máquina (pec deck)"))
+        assertTrue(d.template.exercises[i].withoutWeight)
+        assertFalse(t.exerciseAt(i)!!.withoutWeight)
+    }
 
     @Test fun `cambiar en la sesion limpia lo preparado para la otra maquina`() {
         val s = sesion(emptyMap()).copy(plannedWeight = "45", currentReps = "12")
