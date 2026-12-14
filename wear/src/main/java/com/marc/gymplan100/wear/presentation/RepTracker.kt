@@ -68,7 +68,7 @@ object RepTracker : SensorEventListener {
     var ui by mutableStateOf(RepUi())
         private set
 
-    /** El interruptor del reloj («Contar repeticiones»). */
+    /** El interruptor del reloj («Recuento»). */
     var enabled by mutableStateOf(true)
         private set
 
@@ -163,6 +163,7 @@ object RepTracker : SensorEventListener {
         val shown = RepChoice.Shown(ui.value, ui.source)
         val value = RepChoice.toSend(shown)
         recorder?.logged = if (value > 0) value else plan
+        Log.d(TAG, "orden: $CMD_PRIMARY:$value:$token")
         return "$CMD_PRIMARY:$value:$token"
     }
 

@@ -259,6 +259,14 @@ private fun ScalingLazyListScope.sessionItems(
         // En ambiente atenuamos a gris (evita consumo y quemado de pantalla); interactivo, color pleno.
         val titleColor = if (isAmbient) Color(0xFFCCCCCC) else MaterialTheme.colors.onBackground
         val subColor = if (isAmbient) Color.Gray else MaterialTheme.colors.onSurfaceVariant
+        // Con el recuento en pantalla el título se acorta: si no, en un reloj redondo «Serie
+        // hecha» se va por abajo y hay que desplazar para llegar a él (con la letra grande,
+        // del todo). Visto en el emulador de 227 dp con un nombre de tres líneas.
+        val titleLines = when {
+            !reps.visible -> 3
+            LocalConfiguration.current.fontScale > 1.15f -> 1
+            else -> 2
+        }
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = textPadding),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -267,7 +275,7 @@ private fun ScalingLazyListScope.sessionItems(
                 text = state.exercise,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
-                maxLines = 3,
+                maxLines = titleLines,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.title3,
                 color = titleColor
@@ -319,6 +327,8 @@ private fun ScalingLazyListScope.sessionItems(
                     checked = countingEnabled,
                     onCheckedChange = onCounting,
                     label = {
+                        // Una palabra corta a propósito: «Contar repeticiones» no cabía junto al
+                        // interruptor con la letra a 1,5 y se partía a media palabra.
                         Text(stringResource(R.string.wear_reps_count), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     },
                     toggleControl = {

@@ -16,5 +16,5 @@
     <string name="wear_reps_manual">A mano</string>
     <string name="wear_reps_less">Una menos</string>
     <string name="wear_reps_more">Una más</string>
-    <string name="wear_reps_count">Contar repeticiones</string>
+    <string name="wear_reps_count">Recuento</string>
 </resources>
