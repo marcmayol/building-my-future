@@ -13,6 +13,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import com.marc.gymplan100.data.ExerciseGuides
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
@@ -54,6 +60,10 @@ import com.marc.gymplan100.ui.theme.Touch
  *
  * [planName] es el del plan y [currentName] el que se está haciendo (iguales si no hay cambio).
  * [onSwap] recibe el nuevo nombre —o null para volver al del plan— y si hay que recordarlo.
+ *
+ * Con [today] a false se está mirando un día sin sesión en marcha (la ficha del día): el
+ * aviso de lo que hay puesto no dice «hoy». [startSearching] abre ya el buscador, para
+ * cuando no hay ninguna alternativa conocida que enseñar.
  */
 @Composable
 fun SwapSection(
@@ -61,17 +71,26 @@ fun SwapSection(
     currentName: String,
     alternatives: List<String>,
     remembered: Boolean,
+    today: Boolean = true,
+    startSearching: Boolean = false,
     onSwap: (name: String?, remember: Boolean) -> Unit
 ) {
     var recordar by remember { mutableStateOf(true) }
-    var buscando by remember { mutableStateOf(false) }
+    var buscando by remember { mutableStateOf(startSearching) }
     val cambiado = currentName != planName
 
     Column(verticalArrangement = Arrangement.spacedBy(Space.x2)) {
         if (cambiado) {
             Text(
-                if (remembered) stringResource(Res.string.ses_swap_doing_remembered, Contenido.t(currentName), Contenido.t(planName))
-                else stringResource(Res.string.ses_swap_doing, Contenido.t(currentName), Contenido.t(planName)),
+                stringResource(
+                    when {
+                        today && remembered -> Res.string.ses_swap_doing_remembered
+                        today -> Res.string.ses_swap_doing
+                        remembered -> Res.string.ses_swap_day_doing_remembered
+                        else -> Res.string.ses_swap_day_doing
+                    },
+                    Contenido.t(currentName), Contenido.t(planName)
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -83,9 +102,7 @@ fun SwapSection(
         // Solo las que son un ejercicio del catálogo llevan botón; el resto son consejos
         // («hazlas sentado») y se leen como siempre.
         val conocidas = remember(alternatives, currentName) {
-            alternatives.map { it to ExerciseCatalog.matchAlternative(it) }
-                .distinctBy { it.second?.slug ?: it.first }
-                .filter { it.second?.nombre != currentName }
+            ExerciseCatalog.swapOptions(alternatives, currentName)
         }
         conocidas.forEach { (texto, entrada) ->
             if (entrada == null) {
@@ -118,6 +135,75 @@ fun SwapSection(
                 stringResource(Res.string.ses_swap_remember),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/**
+ * «Alternativa»: elegir otro ejercicio en un toque, sin pasar por la ficha entera.
+ *
+ * Es la misma sección de la ficha ([SwapSection]) en su propia hoja. Antes, para cambiar un
+ * ejercicio había que tocar «Saltar», luego «Hacer otro en su lugar» y bajar la ficha hasta el
+ * final; y desde la ficha del día, antes de empezar, no se podía. Se abre desde la serie, desde
+ * el descanso (para el ejercicio que viene) y desde cada ejercicio del día.
+ *
+ * Enseña las alternativas del ejercicio del plan y, si ya se cambió, también las del que se
+ * está haciendo. [today], como en [SwapSection].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AlternativeSheet(
+    planName: String,
+    currentName: String,
+    remembered: Boolean,
+    onSwap: (name: String?, remember: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    today: Boolean = true
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = platformContext()
+    val alternativas = remember(planName, currentName) {
+        // El del plan no se ofrece como una alternativa más: para eso está «Volver al del
+        // plan». Se compara por dibujo, que el plan puede llamarlo «Jalón al pecho (polea)» y
+        // el catálogo «Jalón al pecho».
+        val slugDelPlan = ExerciseImages.slugFor(planName)
+        listOf(planName, currentName).distinct()
+            .flatMap { ExerciseGuides.forName(context, it)?.alternatives.orEmpty() }
+            .filter { texto ->
+                val entrada = ExerciseCatalog.matchAlternative(texto)
+                entrada == null || (entrada.nombre != planName && entrada.slug != slugDelPlan)
+            }
+    }
+    // Sin ninguna que se pueda hacer con un toque (un ejercicio de un plan propio, sin
+    // ficha), lo que queda es buscar: se abre ya, en vez de enseñar una hoja casi vacía. Con
+    // el cambio ya hecho no: ahí lo primero es «Volver al del plan», y el buscador lo taparía.
+    val sinConocidas = remember(alternativas, currentName) {
+        currentName == planName &&
+            ExerciseCatalog.swapOptions(alternativas, currentName).none { it.second != null }
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(Space.x3)
+        ) {
+            Text(
+                Contenido.t(planName).uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(stringResource(Res.string.ses_alt_title), style = MaterialTheme.typography.headlineMedium)
+            SwapSection(
+                planName = planName,
+                currentName = currentName,
+                alternatives = alternativas,
+                remembered = remembered,
+                today = today,
+                startSearching = sinConocidas,
+                onSwap = onSwap
             )
         }
     }

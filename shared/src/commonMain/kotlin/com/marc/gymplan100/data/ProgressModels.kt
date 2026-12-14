@@ -148,6 +148,14 @@ data class ProgressState(
      */
     val exerciseSwaps: Map<String, String> = emptyMap(),
     /**
+     * El cambio de ejercicio de UN día, elegido desde la ficha del día antes de entrenar
+     * (clave: "<numeroDia>-<indiceEjercicio>", como [logs]; valor: lo que se va a hacer).
+     *
+     * Es el mismo cambio que [exerciseSwaps] pero sin «recordarlo»: vale para la sesión de ese
+     * día cuando arranque y se borra al cerrarlo. Si hay los dos, manda este.
+     */
+    val daySwaps: Map<String, String> = emptyMap(),
+    /**
      * El descanso entre series que dejaste puesto en cada ejercicio (segundos, por nombre).
      * Si una vez lo alargas a 3 minutos, la próxima ya empieza en 3 minutos.
      */
@@ -215,6 +223,41 @@ data class ProgressState(
     val everFinished: Boolean get() = finishedAt > 0L
 
     /**
+     * Los cambios de ejercicio con los que arranca [dayNumber], por índice del ejercicio en el
+     * día: los recordados ([exerciseSwaps]) y, por encima, los elegidos para ese día en
+     * concreto ([daySwaps]).
+     */
+    fun swapsForDay(dayNumber: Int): Map<Int, String> {
+        if (exerciseSwaps.isEmpty() && daySwaps.isEmpty()) return emptyMap()
+        val ejercicios = PlanData.dayByNumber(dayNumber)?.template?.exercises ?: return emptyMap()
+        return ejercicios.withIndex().mapNotNull { (i, ex) ->
+            val otro = daySwaps["$dayNumber-$i"]?.trim().orEmpty()
+                .ifEmpty { exerciseSwaps[ex.name]?.trim().orEmpty() }
+            if (otro.isEmpty() || otro == ex.name) null else i to otro
+        }.toMap()
+    }
+
+    /**
+     * Desde la ficha del día, antes de entrenar: el ejercicio [index] de [dayNumber] se hará
+     * con [name], o se vuelve al del plan con null.
+     *
+     * Con [remember] queda para todos los días que lleven ese ejercicio, igual que al cambiarlo
+     * en plena serie; sin él, solo para este día. Volver al del plan quita las dos cosas: si no,
+     * el recordado reaparecería debajo y «volver» no volvería.
+     */
+    fun withDaySwap(dayNumber: Int, index: Int, name: String?, remember: Boolean): ProgressState {
+        val delPlan = PlanData.dayByNumber(dayNumber)?.template?.exercises?.getOrNull(index)?.name
+            ?: return this
+        val clave = "$dayNumber-$index"
+        val limpio = name?.trim().orEmpty().takeIf { it.isNotEmpty() && it != delPlan }
+        return when {
+            limpio == null -> copy(daySwaps = daySwaps - clave, exerciseSwaps = exerciseSwaps - delPlan)
+            remember -> copy(daySwaps = daySwaps - clave, exerciseSwaps = exerciseSwaps + (delPlan to limpio))
+            else -> copy(daySwaps = daySwaps + (clave to limpio))
+        }
+    }
+
+    /**
      * Cierra un día del entrenamiento guiado: apunta en cada ejercicio el peso con el que se
      * quedó y lo deja también como peso de referencia en "Mis pesos".
      *
@@ -273,7 +316,9 @@ data class ProgressState(
             completedDays = completedDays + dayNumber,
             logs = nuevosLogs,
             exerciseWeights = nuevosPesos,
-            exerciseReps = nuevasReps
+            exerciseReps = nuevasReps,
+            // El cambio de ese día ya está apuntado en cada registro ([ExerciseLog.doneAs]).
+            daySwaps = daySwaps.filterKeys { it.substringBefore("-").toIntOrNull() != dayNumber }
         )
     }
 
@@ -287,6 +332,7 @@ data class ProgressState(
         pastAttempts = pastAttempts + asAttempt(now, finished = true),
         completedDays = emptySet(),
         logs = emptyMap(),
+        daySwaps = emptyMap(),
         startedAt = now,
         finishedSeen = true,
         rounds = rounds + 1
@@ -304,6 +350,7 @@ data class ProgressState(
         else pastAttempts + asAttempt(now, finished = false),
         completedDays = emptySet(),
         logs = emptyMap(),
+        daySwaps = emptyMap(),
         startedAt = now,
         breakNoticeDismissedAt = now
     )
@@ -315,6 +362,7 @@ data class ProgressState(
     fun restartedDays(days: Set<Int>, now: Long): ProgressState = copy(
         completedDays = completedDays - days,
         logs = logs.filterKeys { it.substringBefore("-").toIntOrNull() !in days },
+        daySwaps = daySwaps.filterKeys { it.substringBefore("-").toIntOrNull() !in days },
         startedAt = now,
         finishedSeen = true,
         rounds = rounds + 1

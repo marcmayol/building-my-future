@@ -88,7 +88,9 @@ fun ExerciseGuideSheet(
     /** El nombre que trae el plan, si hoy se está haciendo otro ([exerciseName]). */
     planName: String = exerciseName,
     /** El cambio de hoy está recordado para los próximos días. */
-    swapRemembered: Boolean = false
+    swapRemembered: Boolean = false,
+    /** False desde la ficha del día, sin sesión en marcha: ver [SwapSection]. */
+    swapToday: Boolean = true
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val guide = ExerciseGuides.forName(platformContext(), exerciseName)
@@ -151,7 +153,7 @@ fun ExerciseGuideSheet(
             // Hecho otro en lugar del del plan, y sin ficha (escrito a mano): lo primero que se
             // necesita es poder volver, no un texto sobre el catálogo.
             if (guide == null && onSwap != null && planName != exerciseName) {
-                SwapSection(planName, exerciseName, emptyList(), swapRemembered, onSwap)
+                SwapSection(planName, exerciseName, emptyList(), swapRemembered, today = swapToday, onSwap = onSwap)
             }
 
             if (guide == null) {
@@ -261,7 +263,7 @@ fun ExerciseGuideSheet(
                 // En mitad del entreno esta es la sección que se busca: va abierta, y cada
                 // alternativa conocida se puede hacer con un toque.
                 CollapsibleSection(stringResource(Res.string.est_si_esta_ocupada), startOpen = true) {
-                    SwapSection(planName, exerciseName, guide.alternatives, swapRemembered, onSwap)
+                    SwapSection(planName, exerciseName, guide.alternatives, swapRemembered, today = swapToday, onSwap = onSwap)
                 }
             } else if (guide.alternatives.isNotEmpty()) {
                 CollapsibleSection(stringResource(Res.string.est_si_esta_ocupada)) {

@@ -4,6 +4,7 @@ import com.marc.gymplan100.data.ActiveSession
 import com.marc.gymplan100.data.CatalogEntry
 import com.marc.gymplan100.data.CompletedSet
 import com.marc.gymplan100.data.ExerciseCatalog
+import com.marc.gymplan100.data.ExerciseGuides
 import com.marc.gymplan100.data.ExerciseImages
 import com.marc.gymplan100.data.MuscleTargets
 import com.marc.gymplan100.data.PlanData
@@ -14,6 +15,7 @@ import com.marc.gymplan100.data.SessionPhase
 import com.marc.gymplan100.data.Statistics
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -126,5 +128,124 @@ class ExerciseSwapTest {
     @Test fun `un cambio recordado arranca puesto`() {
         val s = SessionEngine.startSession(dia.number, 0L, swaps = mapOf(pecDeck to "Aperturas con mancuernas"))
         assertEquals("Aperturas con mancuernas", s.exerciseAt(pecDeck)?.name)
+    }
+
+    // --- «Ejercicio alternativo»: lo que ofrece la hoja
+
+    @Test fun `la hoja ofrece las alternativas de la ficha, sin repetidas ni la que ya haces`() {
+        val deLaFicha = ExerciseGuides.forNameConCatalogo(nombrePlan)!!.alternatives
+        val opciones = ExerciseCatalog.swapOptions(deLaFicha, nombrePlan)
+        val conBoton = opciones.mapNotNull { it.second?.nombre }
+        assertTrue("El pec deck no tiene ninguna alternativa que se pueda hacer", conBoton.isNotEmpty())
+        assertEquals(conBoton.distinct(), conBoton)
+        // Haciendo ya una de ellas, esa no se vuelve a ofrecer.
+        val yaHecha = conBoton.first()
+        assertFalse(yaHecha in ExerciseCatalog.swapOptions(deLaFicha, yaHecha).mapNotNull { it.second?.nombre })
+    }
+
+    @Test fun `un consejo se ofrece para leer, sin ejercicio detras`() {
+        val opciones = ExerciseCatalog.swapOptions(
+            listOf("Hazlas sentado para más estabilidad.", "Aperturas con mancuernas en banco.", "Aperturas con mancuernas."),
+            "Otro"
+        )
+        assertEquals(listOf(null, "Aperturas con mancuernas"), opciones.map { it.second?.nombre })
+    }
+
+    // --- El cambio desde la ficha del día, antes de entrenar («no tengo esa máquina»)
+
+    /** Otro día del plan que también lleva ese ejercicio. */
+    private val otroDia = PlanData.days.first { d ->
+        d.number != dia.number && d.template.exercises.any { it.name == nombrePlan }
+    }
+    private val pecDeckOtroDia = otroDia.template.exercises.indexOfFirst { it.name == nombrePlan }
+
+    @Test fun `el cambio de un dia vale para la sesion de ese dia y no para los demas`() {
+        val p = ProgressState().withDaySwap(dia.number, pecDeck, "Aperturas con mancuernas", remember = false)
+        assertEquals(mapOf(pecDeck to "Aperturas con mancuernas"), p.swapsForDay(dia.number))
+        assertTrue(p.swapsForDay(otroDia.number).isEmpty())
+        assertTrue(p.exerciseSwaps.isEmpty())
+        val s = SessionEngine.startSession(dia.number, 0L, swaps = p.swapsForDay(dia.number))
+        assertEquals("Aperturas con mancuernas", s.exerciseAt(pecDeck)?.name)
+        assertEquals(nombrePlan, s.planNameAt(pecDeck))
+    }
+
+    @Test fun `con recordarlo vale para todos los dias que lleven ese ejercicio`() {
+        val p = ProgressState().withDaySwap(dia.number, pecDeck, "Aperturas con mancuernas", remember = true)
+        assertEquals("Aperturas con mancuernas", p.swapsForDay(dia.number)[pecDeck])
+        assertEquals("Aperturas con mancuernas", p.swapsForDay(otroDia.number)[pecDeckOtroDia])
+        // Recordado: no hace falta, además, el apunte suelto de ese día.
+        assertTrue(p.daySwaps.isEmpty())
+    }
+
+    @Test fun `el de un dia manda sobre el recordado, solo ese dia`() {
+        val p = ProgressState(exerciseSwaps = mapOf(nombrePlan to "Aperturas con mancuernas"))
+            .withDaySwap(dia.number, pecDeck, "Cruce de poleas", remember = false)
+        assertEquals("Cruce de poleas", p.swapsForDay(dia.number)[pecDeck])
+        assertEquals("Aperturas con mancuernas", p.swapsForDay(otroDia.number)[pecDeckOtroDia])
+    }
+
+    @Test fun `volver al del plan desde el dia quita el cambio y el recordado`() {
+        val p = ProgressState(exerciseSwaps = mapOf(nombrePlan to "Aperturas con mancuernas"))
+            .withDaySwap(dia.number, pecDeck, "Cruce de poleas", remember = false)
+            .withDaySwap(dia.number, pecDeck, null, remember = false)
+        assertTrue(p.swapsForDay(dia.number).isEmpty())
+        assertTrue(p.swapsForDay(otroDia.number).isEmpty())
+        // Elegir el propio ejercicio del plan es lo mismo que volver.
+        val q = ProgressState().withDaySwap(dia.number, pecDeck, "Cruce de poleas", remember = true)
+            .withDaySwap(dia.number, pecDeck, nombrePlan, remember = true)
+        assertTrue(q.swapsForDay(dia.number).isEmpty())
+        assertTrue(q.exerciseSwaps.isEmpty())
+    }
+
+    @Test fun `un indice que no existe no cambia nada`() {
+        val p = ProgressState()
+        assertTrue(p === p.withDaySwap(dia.number, 99, "Cruce de poleas", remember = true))
+        assertTrue(p.swapsForDay(9999).isEmpty())
+    }
+
+    @Test fun `al cerrar el dia su cambio se apunta y deja de estar pendiente`() {
+        val p = ProgressState()
+            .withDaySwap(dia.number, pecDeck, "Aperturas con mancuernas", remember = false)
+            .withDaySwap(otroDia.number, pecDeckOtroDia, "Cruce de poleas", remember = false)
+        val s = SessionEngine.startSession(dia.number, 0L, swaps = p.swapsForDay(dia.number))
+        val despues = p.withFinishedDay(dia.number, listOf(CompletedSet(pecDeck, 1, "10", reps = "12")), s.swaps)
+        assertEquals("Aperturas con mancuernas", despues.logs["${dia.number}-$pecDeck"]!!.doneAs)
+        assertEquals("10", despues.exerciseWeights["Aperturas con mancuernas"])
+        assertTrue(despues.swapsForDay(dia.number).isEmpty())
+        // El del otro día sigue esperando a su sesión.
+        assertEquals("Cruce de poleas", despues.swapsForDay(otroDia.number)[pecDeckOtroDia])
+    }
+
+    @Test fun `volver a empezar el reto no arrastra los cambios de un dia, pero si los recordados`() {
+        val p = ProgressState(completedDays = setOf(1), exerciseSwaps = mapOf(nombrePlan to "Cruce de poleas"))
+            .withDaySwap(dia.number, pecDeck, "Aperturas con mancuernas", remember = false)
+        val nuevo = p.startedOver(1L)
+        assertTrue(nuevo.daySwaps.isEmpty())
+        assertEquals("Cruce de poleas", nuevo.swapsForDay(dia.number)[pecDeck])
+        assertTrue(p.restartedFromScratch(1L).daySwaps.isEmpty())
+        assertTrue(p.restartedDays(setOf(dia.number), 1L).daySwaps.isEmpty())
+    }
+
+    @Test fun `el progreso guardado antes de esto se sigue leyendo`() {
+        val json = Json { ignoreUnknownKeys = true }
+        val viejo = json.decodeFromString<ProgressState>("""{"exerciseSwaps":{"$nombrePlan":"Cruce de poleas"}}""")
+        assertTrue(viejo.daySwaps.isEmpty())
+        assertEquals("Cruce de poleas", viejo.swapsForDay(dia.number)[pecDeck])
+        val ida = viejo.withDaySwap(dia.number, pecDeck, "Aperturas con mancuernas", remember = false)
+        assertEquals(ida, json.decodeFromString<ProgressState>(json.encodeToString(ProgressState.serializer(), ida)))
+    }
+
+    // --- El cambio en la sesión en marcha
+
+    @Test fun `cambiar en la sesion limpia lo preparado para la otra maquina`() {
+        val s = sesion(emptyMap()).copy(plannedWeight = "45", currentReps = "12")
+            .withSwap(pecDeck, " Aperturas con mancuernas ")
+        assertEquals("Aperturas con mancuernas", s.exerciseAt(pecDeck)?.name)
+        assertEquals("", s.plannedWeight)
+        assertEquals("", s.currentReps)
+        // De vuelta al del plan, con null o con su propio nombre.
+        assertTrue(s.withSwap(pecDeck, null).swaps.isEmpty())
+        assertTrue(s.withSwap(pecDeck, nombrePlan).swaps.isEmpty())
+        assertTrue(s === s.withSwap(99, "Cruce de poleas"))
     }
 }

@@ -37,8 +37,12 @@ class WearCommandListenerService : WearableListenerService() {
             // watchControlled para que, al finalizar, el móvil no estime calorías (las pone el pulso).
             if (command == WearBridge.CMD_START) {
                 if (repo.activeSession.first() != null) return@launch // ya hay una en curso
-                val day = SessionEngine.nextDay(repo.progress.first().completedDays)
-                val session = SessionEngine.startSession(day, now, watchControlled = true)
+                val progreso = repo.progress.first()
+                val day = SessionEngine.nextDay(progreso.completedDays)
+                // Con los cambios de ejercicio ya puestos, igual que al empezar desde el móvil.
+                val session = SessionEngine.startSession(
+                    day, now, watchControlled = true, swaps = progreso.swapsForDay(day)
+                )
                 repo.saveActiveSession(session)
                 RestReminder.syncForSession(appContext, session)
                 WearBridge.publishState(appContext, session)

@@ -170,6 +170,7 @@
     <string-array name="ayu_help_dia_steps">
         <item>Cada ejercicio con su dibujo, las series y repeticiones («3 x 12») y el descanso entre series.</item>
         <item>«Cómo se hace» abre la ficha: músculos, técnica, errores típicos, alternativas y un vídeo.</item>
+        <item>«Alternativa» cambia un ejercicio por otro antes de empezar, por si no tienes esa máquina: el entreno de ese día ya arranca con el cambio.</item>
         <item>«Apuntar a mano» sirve para anotar un día que entrenaste sin la app. Lo hecho con el entreno guiado se apunta solo al terminar.</item>
         <item>Si tienes el entreno de ese día a medias, el botón dice «Continuar entrenamiento».</item>
     </string-array>
@@ -188,7 +189,8 @@
         <item>Pon el peso con − y + (de medio en medio kilo; manteniendo pulsado corre), con «Rueda» o tocando la cifra para escribirla.</item>
         <item>Las repeticiones vienen puestas con las del plan: tócalas solo si hoy han salido otras.</item>
         <item>«Serie de calentamiento» apunta una serie de aproximación sin gastar serie del plan.</item>
-        <item>«Saltar» es para cuando ese ejercicio no toca ahora: «Máquina ocupada» lo deja para el final, «Hacer otro en su lugar» lo cambia por una alternativa y «No lo hago hoy» lo tacha (lo hecho queda apuntado; lo que no, no cuenta).</item>
+        <item>«Saltar» es para cuando ese ejercicio no toca ahora: «Máquina ocupada» lo deja para el final, «Alternativa» lo cambia por otro y «No lo hago hoy» lo tacha (lo hecho queda apuntado; lo que no, no cuenta).</item>
+        <item>«Alternativa», junto a las series, lleva directo a elegir otro ejercicio si no tienes esa máquina.</item>
         <item>«Plan» enseña todo el día y por dónde vas, con los saltados tachados al final.</item>
         <item>Cuando acabes, «Serie hecha».</item>
     </string-array>
@@ -199,15 +201,15 @@
         <item>El descanso depende del ejercicio: el tuyo de siempre en series normales (1:30 si no lo cambias en Ajustes), 3 minutos en series pesadas (8 repeticiones o menos en un básico) o lo que diga el plan. Debajo de la cifra pone de dónde sale.</item>
         <item>−30 s y +30 s lo ajustan. Si lo cambias entre series, la próxima vez ese ejercicio ya empieza con tu descanso.</item>
         <item>Suena y vibra al acabar aunque tengas la pantalla apagada (y el reloj, si lo usas).</item>
-        <item>«¿Cómo ha ido?» apunta si la serie fue fácil, justa o al fallo, y alarga el descanso: «Justo» suma 30 s y «Fallo», un minuto. En «Después» puedes dejar preparado el peso de la siguiente.</item>
+        <item>«¿Cómo ha ido?» apunta si la serie fue fácil, justa o al fallo, y alarga el descanso: «Justo» suma 30 s y «Fallo», un minuto. En «Después» puedes dejar preparado el peso de la siguiente y, al cambiar de máquina, tocar «Alternativa» si no la tienes.</item>
     </string-array>
 
     <string name="ayu_help_maquina_title">Si no tienes la máquina</string>
     <string name="ayu_help_maquina_summary">Hacer otro ejercicio y que quede apuntado como lo que fue.</string>
     <string-array name="ayu_help_maquina_steps">
-        <item>En la serie, toca «Saltar» → «Hacer otro en su lugar» (o «Cómo se hace» y baja a «Si está ocupada o no la tienes»).</item>
+        <item>Toca «Alternativa»: está en la serie, en el descanso antes de cambiar de máquina y en cada ejercicio de la ficha del día.</item>
         <item>Las alternativas que la app conoce salen con su dibujo: toca «La hago» y el ejercicio de hoy pasa a ser ese, con sus propios pesos.</item>
-        <item>«He hecho otro ejercicio…» busca entre 151 ejercicios o deja escribir el tuyo.</item>
+        <item>«Buscar otro…» busca entre 151 ejercicios o deja escribir el tuyo.</item>
         <item>Con «Recordarlo para los próximos días» marcado, los días siguientes ya empiezan con el cambio. «Volver al del plan» lo deshace.</item>
     </string-array>
 

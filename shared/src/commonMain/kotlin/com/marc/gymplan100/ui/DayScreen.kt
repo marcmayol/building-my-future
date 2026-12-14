@@ -104,8 +104,17 @@ fun DayScreen(
     // Hay un entreno de este día a medias: el botón lo continúa, no empieza otro.
     val enCurso = active?.let { it.dayNumber == day.number && !it.isRoutine && !it.extra } == true
     val completed = day.number in progress.completedDays
-    // Ejercicio cuya ficha se está mostrando, o null.
-    var guideFor by remember { mutableStateOf<Exercise?>(null) }
+    // Ejercicio (por su índice en el día) cuya ficha se está mostrando, o null.
+    var guideFor by remember { mutableStateOf<Int?>(null) }
+    // Y el que se está cambiando por una alternativa. Nunca las dos hojas a la vez.
+    var altFor by remember { mutableStateOf<Int?>(null) }
+    // Con qué se hará cada ejercicio de este día: lo recordado y lo elegido para hoy. Si el
+    // entreno ya está en marcha, manda lo que diga la sesión.
+    val cambios = if (enCurso) active?.swaps.orEmpty() else progress.swapsForDay(day.number)
+    // El cambio de ese ejercicio es el recordado, no uno solo de este día.
+    val recordado = { index: Int ->
+        cambios[index] != null && cambios[index] == progress.exerciseSwaps[template.exercises.getOrNull(index)?.name]
+    }
     // Hay otra sesión en marcha (otro día, una rutina, un extra) y el libre la descartaría.
     var preguntarLibre by remember { mutableStateOf(false) }
 
@@ -187,9 +196,8 @@ fun DayScreen(
                 ExerciseCard(
                     exercise = exercise,
                     totalSets = totalSets,
-                    // Lo que se hizo de verdad ese día o, si no, el cambio que tienes recordado.
-                    doneAs = log?.doneAs?.takeIf { it.isNotBlank() }
-                        ?: progress.exerciseSwaps[exercise.name]?.takeIf { it.isNotBlank() },
+                    // Lo que se hizo de verdad ese día o, si no, el cambio que hay puesto.
+                    doneAs = log?.doneAs?.takeIf { it.isNotBlank() } ?: cambios[index],
                     rest = if (exercise.kind == ExerciseKind.CARDIO) null
                     else RestDefaults.between(exercise, yours = progress.yourRests, base = restBase).seconds,
                     // Lo apuntado serie a serie. Si el día viene de antes del desglose, el
@@ -208,7 +216,8 @@ fun DayScreen(
                         viewModel.setDaySetReps(day.number, index, serie, totalSets, r)
                     },
                     onDone = { viewModel.setLog(day.number, index, done = it) },
-                    onShowGuide = { guideFor = exercise }
+                    onShowGuide = { guideFor = index },
+                    onAlternative = { altFor = index }
                 )
             }
 
@@ -248,13 +257,39 @@ fun DayScreen(
             }
         }
 
-        guideFor?.let { ex ->
+        // La ficha enseña el ejercicio que se va a hacer, que puede no ser el del plan.
+        guideFor?.let { index ->
+            val ex = template.exercises.getOrNull(index) ?: return@let
+            val actual = cambios[index] ?: ex.name
             ExerciseGuideSheet(
-                exerciseName = ex.name,
+                exerciseName = actual,
                 scheme = ex.scheme,
                 onDismiss = { guideFor = null },
                 kind = ex.kind,
-                onAlias = { viewModel.setExerciseAlias(ex.name, it) }
+                onAlias = { viewModel.setExerciseAlias(actual, it) },
+                // Antes de empezar también: sin la máquina, el cambio se deja hecho desde aquí
+                // y el entreno de este día ya arranca con él.
+                onSwap = { nombre, recordar ->
+                    viewModel.swapDayExercise(day.number, index, nombre, recordar)
+                    guideFor = null
+                },
+                planName = ex.name,
+                swapRemembered = recordado(index),
+                swapToday = enCurso
+            )
+        }
+        altFor?.let { index ->
+            val ex = template.exercises.getOrNull(index) ?: return@let
+            AlternativeSheet(
+                planName = ex.name,
+                currentName = cambios[index] ?: ex.name,
+                remembered = recordado(index),
+                onSwap = { nombre, recordar ->
+                    viewModel.swapDayExercise(day.number, index, nombre, recordar)
+                    altFor = null
+                },
+                onDismiss = { altFor = null },
+                today = enCurso
             )
         }
 
@@ -380,7 +415,8 @@ private fun ExerciseCard(
     onSetWeight: (Int, String) -> Unit,
     onSetReps: (Int, String) -> Unit,
     onDone: (Boolean) -> Unit,
-    onShowGuide: () -> Unit
+    onShowGuide: () -> Unit,
+    onAlternative: () -> Unit
 ) {
     val app = LocalAppColors.current
     val styles = LocalAppTextStyles.current
@@ -543,6 +579,9 @@ private fun ExerciseCard(
             horizontalArrangement = Arrangement.End,
             verticalArrangement = Arrangement.Center
         ) {
+            // «Alternativa» y no «Ejercicio alternativo»: con la etiqueta larga no cabían dos
+            // en una línea y los tres enlaces acababan apilados, uno por línea.
+            TextButton(onClick = onAlternative) { Text(stringResource(Res.string.ses_alt), maxLines = 1) }
             if (pidePeso || pideReps) {
                 TextButton(onClick = { apuntandoAMano = !apuntandoAMano }) {
                     Text(

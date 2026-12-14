@@ -106,6 +106,16 @@ object ExerciseCatalog {
             ?.first
     }
 
+    /**
+     * Lo que se ofrece al cambiar de ejercicio: cada alternativa de la ficha con el ejercicio
+     * del catálogo al que se refiere (null si es un consejo, que se lee y no se hace). Sin
+     * repetidos y sin el que ya se está haciendo ([currentName]).
+     */
+    fun swapOptions(alternatives: List<String>, currentName: String): List<Pair<String, CatalogEntry?>> =
+        alternatives.map { it to matchAlternative(it) }
+            .distinctBy { it.second?.slug ?: it.first }
+            .filter { it.second?.nombre != currentName }
+
     private val vacias = setOf(
         "de", "del", "la", "el", "los", "las", "en", "con", "a", "al", "o", "y", "u", "un", "una",
         "si", "sin", "por", "para", "que", "se", "tu", "lo", "mas", "muy", "hay", "no", "es"
