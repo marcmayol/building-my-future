@@ -719,7 +719,7 @@ class PlanViewModel(private val app: PlatformContext) : ViewModel() {
     fun startSession(dayNumber: Int, express: ExpressPlan? = null) {
         RestReminder.cancel(app)
         val now = ahoraMs()
-        val session = SessionEngine.startSession(dayNumber, now, express = express, swaps = rememberedSwaps(dayNumber))
+        val session = SessionEngine.startSession(dayNumber, now, express = express, swaps = _progress.value.swapsForDay(dayNumber))
         // El calentamiento arranca en marcha; programamos el aviso de su fin.
         RestReminder.schedule(
             app,
@@ -728,16 +728,6 @@ class PlanViewModel(private val app: PlatformContext) : ViewModel() {
             dayNumber
         )
         saveActive(session)
-    }
-
-    /** Los cambios recordados que afectan a [dayNumber], por índice del ejercicio en el día. */
-    private fun rememberedSwaps(dayNumber: Int): Map<Int, String> {
-        val recordados = _progress.value.exerciseSwaps
-        if (recordados.isEmpty()) return emptyMap()
-        val ejercicios = PlanData.dayByNumber(dayNumber)?.template?.exercises ?: return emptyMap()
-        return ejercicios.withIndex()
-            .mapNotNull { (i, ex) -> recordados[ex.name]?.takeIf { it.isNotBlank() }?.let { i to it } }
-            .toMap()
     }
 
     /** Cuánto dura [dayNumber] entero, en minutos, con lo que suele tardar este usuario. */
@@ -772,20 +762,37 @@ class PlanViewModel(private val app: PlatformContext) : ViewModel() {
         if (s.phase != SessionPhase.WORKING && s.phase != SessionPhase.RESTING) return
         val delPlan = s.planNameAt(index) ?: return
         val limpio = name?.trim().orEmpty().takeIf { it.isNotEmpty() && it != delPlan }
-        val swaps = if (limpio == null) s.swaps - index else s.swaps + (index to limpio)
-        saveActive(
-            if (s.phase == SessionPhase.WORKING) s.copy(swaps = swaps, plannedWeight = "", currentReps = "")
-            else s.copy(swaps = swaps, plannedWeight = "")
-        )
+        saveActive(s.withSwap(index, limpio))
         if (limpio != null) rememberMyExercises(listOf(limpio))
         if (remember || limpio == null) {
             update { st ->
                 st.copy(
                     exerciseSwaps = if (limpio == null) st.exerciseSwaps - delPlan
-                    else st.exerciseSwaps + (delPlan to limpio)
+                    else st.exerciseSwaps + (delPlan to limpio),
+                    // Volver al del plan también deshace lo elegido en la ficha del día: si
+                    // no, al retomar el día volvería a salir cambiado.
+                    daySwaps = if (limpio == null) st.daySwaps - "${s.dayNumber}-$index" else st.daySwaps
                 )
             }
         }
+    }
+
+    /**
+     * Lo mismo desde la ficha del día, antes de entrenar («no tengo esa máquina»): el
+     * ejercicio [index] de [dayNumber] se hará con [name], o con el del plan si es null.
+     * Queda guardado para cuando arranque la sesión de ese día (ver
+     * [ProgressState.withDaySwap]); con [remember], también para los próximos días.
+     *
+     * Si ese día ya está en marcha, el cambio entra también en la sesión: lo que dice la
+     * ficha del día y lo que se está haciendo no pueden ir cada uno por su lado.
+     */
+    fun swapDayExercise(dayNumber: Int, index: Int, name: String?, remember: Boolean) {
+        val limpio = name?.trim().orEmpty().takeIf { it.isNotEmpty() }
+        _active.value
+            ?.takeIf { it.dayNumber == dayNumber && !it.isRoutine && !it.extra && it.phase != SessionPhase.FREE }
+            ?.let { saveActive(it.withSwap(index, limpio)) }
+        if (limpio != null) rememberMyExercises(listOf(limpio))
+        update { it.withDaySwap(dayNumber, index, limpio, remember) }
     }
 
     /** Si el ejercicio [planName] tiene un cambio recordado para los próximos días. */

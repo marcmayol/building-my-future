@@ -70,7 +70,7 @@ fun SkipExerciseSheet(
                 )
             }
             SkipOption(
-                title = stringResource(Res.string.ses_skip_swap_title),
+                title = stringResource(Res.string.ses_alt),
                 detail = stringResource(Res.string.ses_skip_swap_detail),
                 onClick = { onDismiss(); onSwap() }
             )

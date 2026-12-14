@@ -394,6 +394,7 @@ private fun ColumnScope.SessionIllustration(exerciseName: String, label: String?
 
 // ─── Serie ────────────────────────────────────────────────────────────────────
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WorkingContent(
     s: ActiveSession,
@@ -489,6 +490,7 @@ private fun WorkingContent(
     var showGuide by remember { mutableStateOf(false) }
     var showDayPlan by remember { mutableStateOf(false) }
     var showSkip by remember { mutableStateOf(false) }
+    var showAlt by remember { mutableStateOf(false) }
     var guideFromPlan by remember { mutableStateOf<com.marc.gymplan100.data.Exercise?>(null) }
 
     val context = platformContext()
@@ -569,17 +571,27 @@ private fun WorkingContent(
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2
         )
-        Spacer(Modifier.height(Space.x1))
-        Text(
-            buildString {
-                append(Contenido.esquema(exercise.scheme))
-                if (exercise.note.isNotBlank()) append(" · ${Contenido.t(exercise.note)}")
-            },
-            style = MaterialTheme.typography.bodyLarge,
-            color = tintAccent(SessionTint.WORK)
-        )
+        // «Alternativa» va a la vista, junto a las series: sin la máquina, cambiar de
+        // ejercicio estaba a tres toques (Saltar, hacer otro, bajar la ficha). FlowRow para
+        // que, con una nota larga o la letra grande, el botón baje entero en vez de partirse.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                buildString {
+                    append(Contenido.esquema(exercise.scheme))
+                    if (exercise.note.isNotBlank()) append(" · ${Contenido.t(exercise.note)}")
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                color = tintAccent(SessionTint.WORK),
+                modifier = Modifier.align(Alignment.CenterVertically)
+            )
+            TextButton(onClick = { showAlt = true }, modifier = Modifier.heightIn(min = Touch.min)) {
+                Text(stringResource(Res.string.ses_alt), maxLines = 1)
+            }
+        }
         if (delPlan != exercise.name) {
-            Spacer(Modifier.height(Space.x1))
             Text(
                 stringResource(Res.string.ses_instead_of, titularEjercicio(delPlan)),
                 style = MaterialTheme.typography.labelMedium,
@@ -641,9 +653,21 @@ private fun WorkingContent(
             doneSets = s.completedSets.count { it.exerciseIndex == s.exerciseIndex && !it.warmup },
             canPostpone = hasNext,
             onPostpone = { viewModel.skipExercise() },
-            onSwap = { showGuide = true },
+            onSwap = { showAlt = true },
             onDrop = { viewModel.dropExercise() },
             onDismiss = { showSkip = false }
+        )
+    }
+    if (showAlt) {
+        AlternativeSheet(
+            planName = delPlan,
+            currentName = exercise.name,
+            remembered = viewModel.isSwapRemembered(delPlan),
+            onSwap = { nombre, recordar ->
+                viewModel.swapExercise(s.exerciseIndex, nombre, recordar)
+                showAlt = false
+            },
+            onDismiss = { showAlt = false }
         )
     }
     if (showDayPlan) {
@@ -952,6 +976,7 @@ private fun TimedSetContent(
 
 // ─── Descanso ─────────────────────────────────────────────────────────────────
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RestingContent(
     s: ActiveSession,
@@ -988,6 +1013,7 @@ private fun RestingContent(
     }
 
     var showNextGuide by remember { mutableStateOf(false) }
+    var showNextAlt by remember { mutableStateOf(false) }
     var showDayPlan by remember { mutableStateOf(false) }
     var guideFromPlan by remember { mutableStateOf<com.marc.gymplan100.data.Exercise?>(null) }
 
@@ -1029,15 +1055,38 @@ private fun RestingContent(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.height(Space.x1))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (nextIsNewExercise && nextIndex != null) {
+                        // Al cambiar de máquina es cuando se ve que no está (o que no la
+                        // tienes): junto a «Buscar la máquina» va «Alternativa», a un toque de
+                        // elegir otro. Etiqueta corta para que quepan los dos en una línea; con
+                        // la letra grande el segundo baja entero.
                         Text(
                             stringResource(Res.string.ses_set_of_scheme, nextSetNumber, nextTotalSets, Contenido.esquema(nextExercise.scheme)),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        TextButton(onClick = { showNextGuide = true }) {
-                            Text(if (nextIsNewExercise) stringResource(Res.string.ses_find_machine) else stringResource(Res.string.ses_review))
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(onClick = { showNextGuide = true }) {
+                                Text(stringResource(Res.string.ses_find_machine), maxLines = 1)
+                            }
+                            TextButton(onClick = { showNextAlt = true }) {
+                                Text(stringResource(Res.string.ses_alt), maxLines = 1)
+                            }
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(Res.string.ses_set_of_scheme, nextSetNumber, nextTotalSets, Contenido.esquema(nextExercise.scheme)),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = { showNextGuide = true }) {
+                                Text(if (nextIsNewExercise) stringResource(Res.string.ses_find_machine) else stringResource(Res.string.ses_review))
+                            }
                         }
                     }
                     if (!nextIsTimed && !nextIsBodyweight) {
@@ -1189,6 +1238,19 @@ private fun RestingContent(
             },
             planName = delPlanSiguiente,
             swapRemembered = viewModel.isSwapRemembered(delPlanSiguiente)
+        )
+    }
+    if (showNextAlt && nextExercise != null && nextIndex != null) {
+        val delPlanSiguiente = s.planNameAt(nextIndex) ?: nextExercise.name
+        AlternativeSheet(
+            planName = delPlanSiguiente,
+            currentName = nextExercise.name,
+            remembered = viewModel.isSwapRemembered(delPlanSiguiente),
+            onSwap = { nombre, recordar ->
+                viewModel.swapExercise(nextIndex, nombre, recordar)
+                showNextAlt = false
+            },
+            onDismiss = { showNextAlt = false }
         )
     }
     if (showDayPlan) {

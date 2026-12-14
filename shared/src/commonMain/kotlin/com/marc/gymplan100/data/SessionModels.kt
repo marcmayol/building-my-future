@@ -183,6 +183,19 @@ data class ActiveSession(
         return if (otro.isEmpty()) delPlan else delPlan.copy(name = otro)
     }
 
+    /**
+     * La sesión con el ejercicio [index] cambiado por [name], o de vuelta al del plan con null
+     * (o con el propio nombre del plan). El peso preparado se limpia, y en plena serie también
+     * las repeticiones: eran de la otra máquina.
+     */
+    fun withSwap(index: Int, name: String?): ActiveSession {
+        val delPlan = planNameAt(index) ?: return this
+        val limpio = name?.trim().orEmpty().takeIf { it.isNotEmpty() && it != delPlan }
+        val nuevos = if (limpio == null) swaps - index else swaps + (index to limpio)
+        return if (phase == SessionPhase.WORKING) copy(swaps = nuevos, plannedWeight = "", currentReps = "")
+        else copy(swaps = nuevos, plannedWeight = "")
+    }
+
     /** El nombre que trae el plan para [index], aunque hoy se esté haciendo otro. */
     fun planNameAt(index: Int): String? =
         PlanData.dayByNumber(dayNumber)?.template?.exercises?.getOrNull(index)?.name

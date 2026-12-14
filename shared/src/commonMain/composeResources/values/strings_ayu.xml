@@ -170,6 +170,7 @@
     <string-array name="ayu_help_dia_steps">
         <item>Each exercise with its drawing, sets and reps (“3 x 12”) and the rest between sets.</item>
         <item>“How to do it” opens the guide: muscles, technique, common mistakes, alternatives and a video.</item>
+        <item>“Alternative” swaps an exercise for another before you start, in case you don't have that machine: that day's workout starts with the swap.</item>
         <item>“Log by hand” is for a day you trained without the app. Guided workouts are logged automatically when you finish.</item>
         <item>If that day's workout is half done, the button says “Continue workout”.</item>
     </string-array>
@@ -188,7 +189,8 @@
         <item>Set the weight with − and + (half a kilo at a time; hold to go faster), with “Wheel” or by tapping the number to type it.</item>
         <item>Reps come filled in from the plan: only touch them if today you did a different number.</item>
         <item>“Warm-up set” logs a ramp-up set without using up a plan set.</item>
-        <item>“Skip” is for when that exercise doesn't fit right now: “Machine taken” moves it to the end, “Do another one instead” swaps it for an alternative and “Not doing it today” crosses it out (what you did stays logged; the rest doesn't count).</item>
+        <item>“Skip” is for when that exercise doesn't fit right now: “Machine taken” moves it to the end, “Alternative” swaps it for another one and “Not doing it today” crosses it out (what you did stays logged; the rest doesn't count).</item>
+        <item>“Alternative”, next to the sets, goes straight to picking another exercise if you don't have that machine.</item>
         <item>“Plan” shows the whole day and where you are, with skipped ones crossed out at the end.</item>
         <item>When you're done, “Set done”.</item>
     </string-array>
@@ -199,15 +201,15 @@
         <item>Rest depends on the exercise: your usual one for normal sets (1:30 unless you change it in Settings), 3 minutes for heavy sets (8 reps or fewer on a compound lift) or whatever the plan says. Under the number it says where it comes from.</item>
         <item>−30 s and +30 s adjust it. If you change it between sets, next time that exercise starts with your rest.</item>
         <item>It rings and vibrates when it ends, even with the screen off (and on your watch, if you use one).</item>
-        <item>“How did it go?” logs whether the set was easy, hard or to failure, and adds rest: “Tough” adds 30 s and “Failure” a minute. In “Next” you can set up the weight for the next set.</item>
+        <item>“How did it go?” logs whether the set was easy, hard or to failure, and adds rest: “Tough” adds 30 s and “Failure” a minute. In “Next” you can set up the weight for the next set and, when changing machines, tap “Alternative” if you don't have it.</item>
     </string-array>
 
     <string name="ayu_help_maquina_title">If you don't have the machine</string>
     <string name="ayu_help_maquina_summary">Do another exercise and have it logged as what it was.</string>
     <string-array name="ayu_help_maquina_steps">
-        <item>During the set, tap “Skip” → “Do another one instead” (or “How to do it” and scroll down to “If it's taken or you don't have it”).</item>
+        <item>Tap “Alternative”: it's on the set screen, on the rest before changing machines and on every exercise of the day sheet.</item>
         <item>The alternatives the app knows show up with their drawing: tap “Do this” and today's exercise becomes that one, with its own weights.</item>
-        <item>“I did a different exercise…” searches 151 exercises or lets you type your own.</item>
+        <item>“Search for another…” searches 151 exercises or lets you type your own.</item>
         <item>With “Remember it for next time” ticked, the following days start with the swap. “Back to the plan's one” undoes it.</item>
     </string-array>
 
