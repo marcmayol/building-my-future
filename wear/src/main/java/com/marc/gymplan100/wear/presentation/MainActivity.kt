@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,13 +32,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.marc.gymplan100.wear.R
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.ambient.AmbientLifecycleObserver
+import androidx.wear.compose.material.ButtonDefaults
 import androidx.wear.compose.material.Chip
+import androidx.wear.compose.material.CompactButton
+import androidx.wear.compose.material.Icon
+import androidx.wear.compose.material.ToggleChip
+import androidx.wear.compose.material.ToggleChipDefaults
 import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
@@ -46,6 +54,7 @@ import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
+import com.marc.gymplan100.wear.reps.RepChoice
 import kotlinx.coroutines.delay
 
 private const val SOLICITUD_NOTIFICACIONES = 1
@@ -90,7 +99,14 @@ class MainActivity : ComponentActivity() {
                 SOLICITUD_NOTIFICACIONES
             )
         }
+        RepTracker.load(this)
         setContent { WearApp(ambient, ambientTick) }
+    }
+
+    override fun onDestroy() {
+        // Sin pantalla no hay quien vea el recuento: fuera el sensor y el wake lock.
+        RepTracker.release()
+        super.onDestroy()
     }
 }
 
@@ -110,6 +126,12 @@ data class WearState(
     val endTime: Long = 0L,
     /** Inicio de la sesión (epoch ms) cuando es cronómetro libre; 0 en las sesiones guiadas. */
     val startTime: Long = 0L,
+    /** Hay una serie con repeticiones en marcha y el móvil sabe apuntar lo que cuente el reloj. */
+    val countReps: Boolean = false,
+    /** Las repeticiones que apuntaría el móvil sin recuento (0 si no tiene número). */
+    val planReps: Int = 0,
+    /** La serie en curso, tal como la nombra el móvil; se le devuelve con el recuento. */
+    val setToken: String = "",
     /** Siguiente día pendiente (solo cuando no hay sesión): rotula el botón "Empezar entreno". */
     val nextDay: Int = 0
 )
@@ -125,7 +147,9 @@ fun WearApp(ambient: State<Boolean>, ambientTick: State<Int>) {
     DisposableDataLayer(onState = {
         state = it
         OngoingSession.update(context, it)
+        RepTracker.sync(context, it, mayStart = true)
     })
+    val reps = RepTracker.ui
 
     MaterialTheme {
         // Lista con escala en vez de una Column fija: Play rechazó la 2.12 porque en un reloj
@@ -185,7 +209,12 @@ fun WearApp(ambient: State<Boolean>, ambientTick: State<Int>) {
                         ambientTick = ambientTick.value,
                         textPadding = textPadding,
                         chipPadding = chipPadding,
-                        onPrimary = { sendCommand(context, CMD_PRIMARY) },
+                        reps = reps,
+                        countingOffered = state.countReps,
+                        countingEnabled = RepTracker.enabled,
+                        onCounting = { RepTracker.setEnabled(context, it, state) },
+                        // Con recuento en pantalla, la orden lleva el número que se está viendo.
+                        onPrimary = { sendCommand(context, RepTracker.primaryCommand()) },
                         onSwap = { sendCommand(context, CMD_SWAP) }
                     )
                 }
@@ -219,6 +248,10 @@ private fun ScalingLazyListScope.sessionItems(
     ambientTick: Int,
     textPadding: Dp,
     chipPadding: Dp,
+    reps: RepUi,
+    countingOffered: Boolean,
+    countingEnabled: Boolean,
+    onCounting: (Boolean) -> Unit,
     onPrimary: () -> Unit,
     onSwap: () -> Unit
 ) {
@@ -226,6 +259,14 @@ private fun ScalingLazyListScope.sessionItems(
         // En ambiente atenuamos a gris (evita consumo y quemado de pantalla); interactivo, color pleno.
         val titleColor = if (isAmbient) Color(0xFFCCCCCC) else MaterialTheme.colors.onBackground
         val subColor = if (isAmbient) Color.Gray else MaterialTheme.colors.onSurfaceVariant
+        // Con el recuento en pantalla el título se acorta: si no, en un reloj redondo «Serie
+        // hecha» se va por abajo y hay que desplazar para llegar a él (con la letra grande,
+        // del todo). Visto en el emulador de 227 dp con un nombre de tres líneas.
+        val titleLines = when {
+            !reps.visible -> 3
+            LocalConfiguration.current.fontScale > 1.15f -> 1
+            else -> 2
+        }
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = textPadding),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -234,7 +275,7 @@ private fun ScalingLazyListScope.sessionItems(
                 text = state.exercise,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
-                maxLines = 3,
+                maxLines = titleLines,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.title3,
                 color = titleColor
@@ -264,6 +305,11 @@ private fun ScalingLazyListScope.sessionItems(
         }
     }
 
+    // El recuento de repeticiones, en grande: es lo que se apuntará al dar «Serie hecha».
+    if (reps.visible) {
+        item { RepsBlock(reps, isAmbient, chipPadding) }
+    }
+
     // En modo ambiente no hay táctil: ocultamos los botones (se ven al tocar/levantar la muñeca).
     if (!isAmbient) {
         if (state.primaryLabel.isNotBlank()) {
@@ -272,6 +318,92 @@ private fun ScalingLazyListScope.sessionItems(
         if (state.canSwap) {
             item { WearChip(state.swapLabel.ifBlank { stringResource(R.string.wear_swap) }, chipPadding, primary = false, onClick = onSwap) }
         }
+        // El interruptor va en el reloj y al final: es donde está el sensor, y se llega a él
+        // en mitad del entreno sin sacar el móvil, justo en el ejercicio donde no sirve.
+        if (countingOffered) {
+            item {
+                ToggleChip(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = chipPadding),
+                    checked = countingEnabled,
+                    onCheckedChange = onCounting,
+                    label = {
+                        // Una palabra corta a propósito: «Contar repeticiones» no cabía junto al
+                        // interruptor con la letra a 1,5 y se partía a media palabra.
+                        Text(stringResource(R.string.wear_reps_count), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    },
+                    toggleControl = {
+                        Icon(
+                            imageVector = ToggleChipDefaults.switchIcon(checked = countingEnabled),
+                            contentDescription = null
+                        )
+                    }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * El número que se va a apuntar, con − y + para corregirlo y, debajo, de dónde sale: contado
+ * por el reloj, del plan (si no se ha contado nada creíble) o puesto a mano.
+ */
+@Composable
+private fun RepsBlock(reps: RepUi, isAmbient: Boolean, padding: Dp) {
+    val numberColor = if (isAmbient) Color(0xFFCCCCCC) else MaterialTheme.colors.onBackground
+    val captionColor = if (isAmbient) Color.Gray else MaterialTheme.colors.onSurfaceVariant
+    // Con la letra del sistema grande, dos cifras y los dos botones no caben en la fila.
+    val big = LocalConfiguration.current.fontScale <= 1.15f
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = padding),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            // En ambiente no hay táctil: solo el número.
+            if (!isAmbient) {
+                val less = stringResource(R.string.wear_reps_less)
+                CompactButton(
+                    onClick = { RepTracker.adjust(-1) },
+                    enabled = reps.value > 1,
+                    colors = ButtonDefaults.secondaryButtonColors(),
+                    modifier = Modifier.semantics { contentDescription = less }
+                ) { Text("−") }
+            }
+            Text(
+                text = if (reps.value > 0) reps.value.toString() else "–",
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                style = if (big) MaterialTheme.typography.display1 else MaterialTheme.typography.display3,
+                color = numberColor
+            )
+            if (!isAmbient) {
+                val more = stringResource(R.string.wear_reps_more)
+                CompactButton(
+                    onClick = { RepTracker.adjust(1) },
+                    enabled = reps.value < RepChoice.MAX,
+                    colors = ButtonDefaults.secondaryButtonColors(),
+                    modifier = Modifier.semantics { contentDescription = more }
+                ) { Text("+") }
+            }
+        }
+        Text(
+            text = when {
+                reps.source == RepChoice.Source.MANUAL -> stringResource(R.string.wear_reps_manual)
+                reps.source == RepChoice.Source.COUNTED -> stringResource(R.string.wear_reps_counted)
+                reps.counted > 0 -> stringResource(R.string.wear_reps_plan_counted, reps.counted)
+                else -> stringResource(R.string.wear_reps_plan)
+            },
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.caption2,
+            color = captionColor
+        )
     }
 }
 
@@ -326,6 +458,8 @@ private fun Elapsed(startTime: Long, isAmbient: Boolean, ambientTick: Int, color
 const val PATH_STATE = "/gym/state"
 const val PATH_COMMAND = "/gym/command"
 const val PATH_ALERT = "/gym/alert"
+/** Reloj -> móvil: lo contado en la serie en curso, como `repeticiones:serie`. */
+const val PATH_REPS = "/gym/reps"
 const val CMD_PRIMARY = "primary"
 const val CMD_SWAP = "swap"
 const val CMD_START = "start"

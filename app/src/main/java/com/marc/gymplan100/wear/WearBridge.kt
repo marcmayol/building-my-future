@@ -6,10 +6,17 @@ import com.google.android.gms.wearable.Wearable
 import com.marc.gymplan100.data.Contenido
 import com.marc.gymplan100.data.ActiveSession
 import com.marc.gymplan100.data.PlanData
+import com.marc.gymplan100.data.ProgressRepository
 import com.marc.gymplan100.R
+import com.marc.gymplan100.data.SessionEngine
 import com.marc.gymplan100.data.SessionPhase
+import com.marc.gymplan100.data.parseReps
+import com.marc.gymplan100.data.repsRangeFromScheme
 import com.marc.gymplan100.ui.theme.AppLanguage
 import com.marc.gymplan100.ui.theme.wrap
+import java.util.concurrent.Executors
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 
 /**
  * Puente con el reloj (Wear OS / Google Pixel Watch).
@@ -33,9 +40,22 @@ object WearBridge {
     const val PATH_COMMAND = "/gym/command"
     /** Móvil -> reloj: "esta fase ha terminado", para que vibre en la muñeca. */
     const val PATH_ALERT = "/gym/alert"
+    /**
+     * Reloj -> móvil: lo que lleva contado en la serie en curso, como `repeticiones:serie`
+     * (la serie es el [KEY_SET_TOKEN] que se le mandó). El reloj lo envía cuando el recuento
+     * se para un par de segundos, no en cada repetición.
+     */
+    const val PATH_REPS = "/gym/reps"
 
     // --- Comandos que el reloj puede enviar ---
-    /** Acción principal contextual: terminar calentamiento / serie hecha / saltar descanso. */
+    /**
+     * Acción principal contextual: terminar calentamiento / serie hecha / saltar descanso.
+     *
+     * Un reloj que cuenta repeticiones le añade lo que enseña en pantalla y para qué serie:
+     * `primary:12:<serie>`. Con 0 dice «no me fío de lo contado, apunta lo del plan». Solo lo
+     * manda a un móvil que publica [KEY_COUNT_REPS]; el de siempre, `primary` a secas, sigue
+     * valiendo, y así un reloj viejo y un móvil nuevo (o al revés) se entienden igual.
+     */
     const val CMD_PRIMARY = "primary"
     /** Cambiar de ejercicio (máquina ocupada): pospone el actual al final de la cola. */
     const val CMD_SWAP = "swap"
@@ -56,6 +76,11 @@ object WearBridge {
     const val KEY_PAUSED = "paused"          // Boolean: temporizador en pausa
     const val KEY_DAY = "day"                // Int: día del plan
     const val KEY_NEXT_DAY = "next_day"      // Int: siguiente día pendiente (para el botón "Empezar" sin sesión)
+    // Las tres de abajo solo viajan cuando el reloj puede contar repeticiones. Un reloj viejo
+    // no las lee; un reloj nuevo que no las recibe (móvil viejo) no cuenta y manda lo de siempre.
+    const val KEY_COUNT_REPS = "count_reps"  // Boolean: serie con repeticiones en marcha, el reloj puede contarlas
+    const val KEY_PLAN_REPS = "plan_reps"    // Int: las que apuntaría el móvil sin recuento (0 si no hay número)
+    const val KEY_SET_TOKEN = "set_token"    // String: la serie en curso (ActiveSession.setToken)
     const val KEY_TS = "ts"                  // Long: marca de tiempo, fuerza la actualización del DataItem
 
     /**
@@ -75,6 +100,23 @@ object WearBridge {
      * Si [session] es null, marca que no hay sesión activa (el reloj muestra "sin entreno").
      */
     fun publishState(context: Context, session: ActiveSession?, nextDay: Int = 0) {
+        val app = context.applicationContext
+        // En una cola de un solo hilo: para decirle al reloj cuántas repeticiones se apuntarían
+        // sin recuento hay que leer el progreso, y eso no se hace en el hilo de la pantalla.
+        // Un solo hilo mantiene el orden, que aquí importa: el último estado es el que vale.
+        cola.execute { runCatching { publicar(app, session, nextDay) } }
+    }
+
+    private val cola = Executors.newSingleThreadExecutor()
+
+    /** La serie en curso se cuenta por repeticiones y el reloj puede llevar la cuenta. */
+    fun countsReps(session: ActiveSession): Boolean {
+        if (session.phase != SessionPhase.WORKING || session.isRoutine) return false
+        val exercise = session.exerciseAt(session.exerciseIndex) ?: return false
+        return repsRangeFromScheme(exercise.scheme) != null
+    }
+
+    private fun publicar(context: Context, session: ActiveSession?, nextDay: Int) {
         val req = PutDataMapRequest.create(PATH_STATE)
         val map = req.dataMap
         map.putLong(KEY_TS, System.currentTimeMillis())
@@ -111,6 +153,17 @@ object WearBridge {
             map.putString(KEY_SWAP_LABEL, swapLabel(textos, session))
             map.putBoolean(KEY_PAUSED, isPaused(session))
             map.putLong(KEY_END_TIME, endTimeMillis(session, now))
+            if (countsReps(session)) {
+                val conocidas = runCatching {
+                    runBlocking { ProgressRepository(context).progress.first().exerciseReps }
+                }.getOrDefault(emptyMap())
+                map.putBoolean(KEY_COUNT_REPS, true)
+                map.putInt(
+                    KEY_PLAN_REPS,
+                    parseReps(SessionEngine.repsForSet(session.withoutCountedReps(), conocidas)) ?: 0
+                )
+                map.putString(KEY_SET_TOKEN, session.setToken)
+            }
         }
 
         runCatching {

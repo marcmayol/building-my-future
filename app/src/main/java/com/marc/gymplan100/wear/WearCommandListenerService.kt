@@ -12,6 +12,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Recibe las órdenes que el reloj (Pixel Watch) envía a [WearBridge.PATH_COMMAND] y las aplica
@@ -21,15 +23,33 @@ import kotlinx.coroutines.launch
  * Replica el patrón de SkipActionReceiver: lee la sesión activa del repositorio, aplica la
  * transición pura de SessionEngine, la guarda y reprograma la alarma/notificación. Después
  * vuelve a publicar el estado para que el reloj se refresque.
+ *
+ * También recibe en [WearBridge.PATH_REPS] lo que el reloj va contando en la serie, y lo deja
+ * apuntado en la sesión para que, si la serie se marca en el móvil, lleve ese número.
  */
 class WearCommandListenerService : WearableListenerService() {
 
     override fun onMessageReceived(event: MessageEvent) {
-        if (event.path != WearBridge.PATH_COMMAND) return
-        val command = String(event.data)
         val appContext = applicationContext
+        if (event.path == WearBridge.PATH_REPS) {
+            val (reps, serie) = parseReps(String(event.data)) ?: return
+            CoroutineScope(Dispatchers.IO).launch {
+                // Lee y escribe en una sola transacción: este mensaje llega cuando quiere, y
+                // cruzado con un «Serie hecha» no puede devolver la sesión a como estaba.
+                ProgressRepository(appContext).updateActiveSession {
+                    SessionEngine.applyWatchReps(it, reps, serie)
+                }
+            }
+            return
+        }
+        if (event.path != WearBridge.PATH_COMMAND) return
+        // `primary`, o `primary:12:<serie>` si el reloj ha contado las repeticiones.
+        val partes = String(event.data).split(':', limit = 3)
+        val command = partes[0]
+        val repsDelReloj = partes.getOrNull(1)?.toIntOrNull()
+        val serieDelReloj = partes.getOrNull(2).orEmpty()
 
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(Dispatchers.IO).launch { turno.withLock {
             val repo = ProgressRepository(appContext)
             val now = System.currentTimeMillis()
 
@@ -65,15 +85,25 @@ class WearCommandListenerService : WearableListenerService() {
                     // (el mismo que enseña su pantalla). Antes iba vacío, y marcar desde la
                     // muñeca borraba los kilos recién escritos: la serie quedaba sin peso, el
                     // día salía con un guion en Resultados y "Mis pesos" seguía con el de antes.
-                    // Las repeticiones se resuelven igual: desde la muñeca no se pueden
-                    // escribir, así que se apunta lo que el móvil tenía preparado para la serie.
+                    // Las repeticiones: las que el reloj enseñaba al pulsar, si ha contado y la
+                    // orden es de esta serie; si dice 0 (no se fía de lo contado), lo que el
+                    // móvil tenía preparado sin recuento; y un reloj que no cuenta, lo de siempre.
                     SessionPhase.WORKING -> {
                         val progreso = repo.progress.first()
+                        val deEstaSerie = repsDelReloj != null && serieDelReloj == session.setToken &&
+                            WearBridge.countsReps(session)
+                        val reps = when {
+                            deEstaSerie && (repsDelReloj ?: 0) in 1..SessionEngine.MAX_WATCH_REPS ->
+                                (repsDelReloj ?: 0).toString()
+                            deEstaSerie ->
+                                SessionEngine.repsForSet(session.withoutCountedReps(), progreso.exerciseReps)
+                            else -> SessionEngine.repsForSet(session, progreso.exerciseReps)
+                        }
                         SessionEngine.completeSet(
                             session,
                             SessionEngine.weightForSet(session, progreso.exerciseWeights),
                             now,
-                            SessionEngine.repsForSet(session, progreso.exerciseReps),
+                            reps,
                             yourRests = progreso.yourRests,
                             restBase = repo.profile.first().restBase
                         )
@@ -113,6 +143,19 @@ class WearCommandListenerService : WearableListenerService() {
             }
             // Refresca el reloj con el estado resultante (haya cambiado o no).
             WearBridge.publishState(appContext, marked)
-        }
+        } }
+    }
+
+    /** `12:<serie>` -> (12, serie). Null si no se entiende. */
+    private fun parseReps(texto: String): Pair<Int, String>? {
+        val partes = texto.split(':', limit = 2)
+        val reps = partes[0].toIntOrNull() ?: return null
+        val serie = partes.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
+        return reps to serie
+    }
+
+    private companion object {
+        /** Las órdenes del reloj, de una en una: cada una lee la sesión, la cambia y la guarda. */
+        val turno = Mutex()
     }
 }

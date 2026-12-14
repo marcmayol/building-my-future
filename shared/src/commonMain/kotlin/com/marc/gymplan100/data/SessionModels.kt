@@ -84,6 +84,14 @@ data class ActiveSession(
      * cerrar cada serie y al cambiar de máquina, porque la siguiente vuelve a partir del plan.
      */
     val currentReps: String = "",
+    /**
+     * Repeticiones que ha contado el reloj en la serie EN CURSO, y para qué serie eran
+     * ([watchRepsToken], que se compara con [setToken]). Van con su serie apuntada en vez de
+     * limpiarse a mano en cada transición: un recuento que llega tarde, cuando la serie ya se
+     * cerró, deja de valer solo y no puede colarse en la siguiente.
+     */
+    val watchReps: String = "",
+    val watchRepsToken: String = "",
     val completedSets: List<CompletedSet> = emptyList(),
     /** Orden en que se realizan los ejercicios (puede reordenarse al saltar uno). */
     val order: List<Int> = emptyList(),
@@ -161,6 +169,23 @@ data class ActiveSession(
      */
     val maxSets: Int = 0
 ) {
+    /**
+     * Identifica la serie en curso: ejercicio, número de serie, series ya hechas y el nombre de
+     * lo que se está haciendo (un cambio de ejercicio a media serie también la cambia). El
+     * reloj lo devuelve con su recuento para que el móvil sepa de qué serie le hablan.
+     */
+    val setToken: String
+        get() = "$exerciseIndex.$setNumber.${completedSets.size}.${exerciseAt(exerciseIndex)?.name.hashCode()}"
+
+    /** Lo que ha contado el reloj en ESTA serie; vacío si no ha contado o era de otra. */
+    val countedReps: String
+        get() = if (watchReps.isNotBlank() && watchRepsToken == setToken) watchReps else ""
+
+    /** La misma sesión sin el recuento del reloj: lo que se apuntaría sin él. */
+    fun withoutCountedReps(): ActiveSession =
+        if (watchReps.isEmpty() && watchRepsToken.isEmpty()) this
+        else copy(watchReps = "", watchRepsToken = "")
+
     /** Hay al menos un ejercicio apuntado con alguna serie en el entreno libre. */
     val hasFreeLog: Boolean
         get() = freeLog.any { it.name.isNotBlank() && it.setsOrSingle.isNotEmpty() }

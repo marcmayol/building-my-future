@@ -75,6 +75,22 @@ class ProgressRepository(context: PlatformContext) {
         }
     }
 
+    /**
+     * Cambia la sesión en curso leyendo y escribiendo en la misma transacción. Para quien
+     * escribe desde fuera de la pantalla (el recuento del reloj llega cuando quiere): con leer
+     * y luego guardar, un recuento que se cruza con «Serie hecha» volvería a dejar la serie
+     * abierta. Si [transform] devuelve la misma sesión no se escribe nada.
+     */
+    suspend fun updateActiveSession(transform: (ActiveSession) -> ActiveSession) {
+        dataStore.edit { prefs ->
+            val raw = prefs[activeKey]
+            if (raw.isNullOrEmpty()) return@edit
+            val actual = runCatching { json.decodeFromString<ActiveSession>(raw) }.getOrNull() ?: return@edit
+            val nueva = transform(actual)
+            if (nueva != actual) prefs[activeKey] = json.encodeToString(nueva)
+        }
+    }
+
     /** Historial de sesiones finalizadas del plan activo, de más antigua a más reciente. */
     val history: Flow<List<SessionRecord>> = dataStore.data.map { readHistory(it, planId) }
 

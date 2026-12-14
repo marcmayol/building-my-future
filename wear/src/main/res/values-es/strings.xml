@@ -10,4 +10,11 @@
     <string name="wear_swap">Máquina ocupada</string>
     <string name="wear_channel">Entrenamiento en curso</string>
     <string name="wear_channel_desc">Acceso rápido a la sesión desde la esfera del reloj.</string>
+    <string name="wear_reps_counted">Contadas</string>
+    <string name="wear_reps_plan">Del plan</string>
+    <string name="wear_reps_plan_counted">Del plan · contadas %1$d</string>
+    <string name="wear_reps_manual">A mano</string>
+    <string name="wear_reps_less">Una menos</string>
+    <string name="wear_reps_more">Una más</string>
+    <string name="wear_reps_count">Recuento</string>
 </resources>

@@ -104,6 +104,11 @@
                     android:scheme="wear"
                     android:host="*"
                     android:pathPrefix="/gym/command" />
+                <!-- Lo que el reloj lleva contado en la serie en curso. -->
+                <data
+                    android:scheme="wear"
+                    android:host="*"
+                    android:pathPrefix="/gym/reps" />
             </intent-filter>
         </service>
     </application>

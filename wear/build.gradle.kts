@@ -102,4 +102,6 @@ dependencies {
     implementation(libs.androidx.wear.ongoing)
     implementation(libs.play.services.wearable)
     debugImplementation(libs.androidx.ui.tooling)
+    // El contador de repeticiones es Kotlin puro: se prueba en la JVM, sin reloj.
+    testImplementation(libs.junit)
 }

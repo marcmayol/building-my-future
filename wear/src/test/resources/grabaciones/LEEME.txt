@@ -1,0 +1,17 @@
+Aquí van las series grabadas con el reloj de verdad, para afinar el contador.
+
+Encender la grabación en el reloj (dura hasta que se reinicie):
+  adb -s <reloj> shell setprop log.tag.RepRecorder DEBUG
+
+Sacar las series (un CSV por serie):
+  adb -s <reloj> pull /sdcard/Android/data/com.marc.gymplan100/files/reps .
+  (en el reloj de Play el paquete es com.marcmayol.buildingmyfuture)
+
+Si el reloj no deja leer esa carpeta, con el nivel en VERBOSE las muestras salen
+también por logcat (líneas «R,t_ns,x,y,z»):
+  adb -s <reloj> shell setprop log.tag.RepRecorder VERBOSE
+  adb -s <reloj> logcat -s RepRecorder:V
+
+Cada CSV lleva una cabecera con «#» y luego t_ns,x,y,z (m/s², con gravedad).
+Añade «real=12» a la primera línea con las repeticiones que hiciste de verdad
+y RepRecordingsTest fallará si el contador se desvía más de una.
