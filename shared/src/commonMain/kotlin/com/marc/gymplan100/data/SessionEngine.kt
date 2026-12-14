@@ -97,8 +97,14 @@ object SessionEngine {
 
     /**
      * Repeticiones que le tocan a la serie en curso, con la misma cuenta en cascada que el peso:
-     * lo que se haya tocado en esta serie, si no lo que se hizo en la anterior de esta misma
-     * máquina, si no lo de la última vez que se hizo el ejercicio, y si no lo que pide el plan.
+     * lo que haya contado el reloj en esta serie, si no lo que se haya tocado en ella, si no lo
+     * que se hizo en la anterior de esta misma máquina, si no lo de la última vez que se hizo
+     * el ejercicio, y si no lo que pide el plan.
+     *
+     * El recuento del reloj va primero porque llega después de la propuesta: la pantalla del
+     * móvil guarda lo que propone nada más enseñarlo, y si eso mandara el recuento no se vería
+     * nunca. Quien toca las repeticiones en el móvil borra el recuento (ver
+     * `PlanViewModel.setSetReps`), así que lo escrito a mano sigue ganando.
      *
      * Vive aquí por el mismo motivo que [weightForSet]: la serie también se cierra desde el
      * reloj y desde la notificación, donde no hay pantalla que leer, y dar la serie por hecha
@@ -108,6 +114,7 @@ object SessionEngine {
         val exercise = s.exerciseAt(s.exerciseIndex) ?: return ""
         // Una plancha se mide en segundos y un circuito en vueltas: ahí no hay repeticiones.
         if (repsRangeFromScheme(exercise.scheme) == null) return ""
+        s.countedReps.takeIf { it.isNotBlank() }?.let { return it }
         if (s.currentReps.isNotBlank()) return s.currentReps.trim()
         s.completedSets
             .lastOrNull { it.exerciseIndex == s.exerciseIndex && it.reps.isNotBlank() }
@@ -271,6 +278,24 @@ object SessionEngine {
             currentReps = ""
         )
     }
+
+    /**
+     * Apunta lo que ha contado el reloj en la serie en curso. [token] dice para qué serie era
+     * ([ActiveSession.setToken]): si ya no es la que está en marcha, no se toca nada. Con
+     * [reps] a 0 el reloj retira su recuento (dejó de ser creíble) y vuelve a mandar el plan.
+     */
+    fun applyWatchReps(s: ActiveSession, reps: Int, token: String): ActiveSession {
+        if (s.phase != SessionPhase.WORKING || token != s.setToken) return s
+        val exercise = s.exerciseAt(s.exerciseIndex) ?: return s
+        if (repsRangeFromScheme(exercise.scheme) == null) return s
+        if (reps !in 1..MAX_WATCH_REPS) return s.withoutCountedReps()
+        val texto = reps.toString()
+        if (s.countedReps == texto) return s
+        return s.copy(watchReps = texto, watchRepsToken = token)
+    }
+
+    /** Tope de lo que se le cree al reloj: por encima no es una serie, es un fallo del sensor. */
+    const val MAX_WATCH_REPS = 99
 
     /** Termina el descanso (guardando el tiempo real en [now]) y avanza a la siguiente serie/ejercicio. */
     fun endRest(s: ActiveSession, now: Long): ActiveSession {

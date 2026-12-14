@@ -430,6 +430,13 @@ private fun WorkingContent(
         mutableStateOf(viewModel.suggestedReps(s))
     }
     var repsTouched by rememberSaveable(s.exerciseIndex, s.setNumber) { mutableStateOf(false) }
+    // Lo que va contando el reloj entra en el campo mientras no se haya tocado a mano: así,
+    // si la serie se marca aquí, se apunta lo contado y se ve antes de pulsar.
+    LaunchedEffect(s.countedReps) {
+        if (repsTouched) return@LaunchedEffect
+        // Si el reloj retira su recuento (dejó de ser creíble), vuelve la propuesta de siempre.
+        reps = s.countedReps.ifBlank { viewModel.suggestedReps(s) }
+    }
     LaunchedEffect(reps, repsTouched, s.exerciseIndex, s.setNumber) {
         if (!repsTouched) return@LaunchedEffect
         delay(500)

@@ -1170,6 +1170,8 @@ class PlanViewModel(private val app: PlatformContext) : ViewModel() {
      * así que la pantalla y la muñeca apuntan siempre lo mismo.
      */
     fun suggestedReps(session: ActiveSession): String {
+        // Lo que ha contado el reloj en esta serie manda sobre la propuesta.
+        session.countedReps.takeIf { it.isNotBlank() }?.let { return it }
         if (session.currentReps.isBlank()) {
             progressionFor(session)?.reps?.takeIf { it.isNotBlank() }?.let { return it }
         }
@@ -1232,8 +1234,9 @@ class PlanViewModel(private val app: PlatformContext) : ViewModel() {
         val s = _active.value ?: return
         if (s.phase != SessionPhase.WORKING && s.phase != SessionPhase.TIMED_SET) return
         val clean = reps.trim()
-        if (s.currentReps == clean) return
-        saveActive(s.copy(currentReps = clean))
+        // Lo que se escribe en el móvil retira el recuento del reloj: si no, seguiría mandando.
+        if (s.currentReps == clean && (s.countedReps.isBlank() || s.countedReps == clean)) return
+        saveActive(s.copy(currentReps = clean).withoutCountedReps())
     }
 
     // --- Serie por tiempo (planchas, isométricos) -------------------------

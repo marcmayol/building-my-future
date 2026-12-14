@@ -11,4 +11,11 @@
     <string name="wear_swap">Machine taken</string>
     <string name="wear_channel">Workout in progress</string>
     <string name="wear_channel_desc">Quick access to the session from the watch face.</string>
+    <string name="wear_reps_counted">Counted</string>
+    <string name="wear_reps_plan">From plan</string>
+    <string name="wear_reps_plan_counted">From plan · counted %1$d</string>
+    <string name="wear_reps_manual">By hand</string>
+    <string name="wear_reps_less">One less</string>
+    <string name="wear_reps_more">One more</string>
+    <string name="wear_reps_count">Count reps</string>
 </resources>

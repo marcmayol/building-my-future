@@ -64,7 +64,11 @@ internal fun parseState(map: DataMap): WearState {
         swapLabel = map.getString("swap_label", ""),
         paused = map.getBoolean("paused", false),
         endTime = map.getLong("end_time", 0L),
-        startTime = map.getLong("start_time", 0L)
+        startTime = map.getLong("start_time", 0L),
+        // Solo las manda un móvil que sabe apuntar el recuento; con uno viejo no se cuenta.
+        countReps = map.getBoolean("count_reps", false),
+        planReps = map.getInt("plan_reps", 0),
+        setToken = map.getString("set_token", "")
     )
 }
 
