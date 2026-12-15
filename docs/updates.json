@@ -1,8 +1,8 @@
 {
-  "versionCode": 50,
-  "versionName": "2.25.0",
-  "url": "https://github.com/marcmayol/building-my-future/releases/download/v2.25.0/building-my-future-v2.25.0.apk",
-  "sha256": "b8039cddf43b41eeefc50b47b9e6547758c45ddae8e5b3be55701458089bb53b",
-  "notas": "Building My Future 2.25.0.",
+  "versionCode": 51,
+  "versionName": "2.26.0",
+  "url": "https://github.com/marcmayol/building-my-future/releases/download/v2.26.0/building-my-future-v2.26.0.apk",
+  "sha256": "d50a8a9fa8f72c7ab3847f9606b03cc132b65f3e9bba7e52e418e7e859f5bf1f",
+  "notas": "El reloj cuenta las repeticiones de cada serie y el botón «Alternativa» cambia un ejercicio por otro que trabaja lo mismo, en la ficha del día, en la serie y en el descanso. El reloj vuelve a seguir al móvil después de cambiar de teléfono.",
   "check_horas": 24
 }
