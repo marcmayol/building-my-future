@@ -47,6 +47,7 @@ import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.ToggleChip
 import androidx.wear.compose.material.ToggleChipDefaults
 import androidx.wear.compose.material.ChipDefaults
+import androidx.wear.compose.material.Colors
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -151,7 +152,7 @@ fun WearApp(ambient: State<Boolean>, ambientTick: State<Int>) {
     })
     val reps = RepTracker.ui
 
-    MaterialTheme {
+    MaterialTheme(colors = BrandColors) {
         // Lista con escala en vez de una Column fija: Play rechazó la 2.12 porque en un reloj
         // redondo el último botón quedaba fuera del círculo y, con la fuente del sistema
         // grande, el título se cortaba por los lados. Así el contenido hace scroll (con la
@@ -454,6 +455,19 @@ private fun Elapsed(startTime: Long, isAmbient: Boolean, ambientTick: Int, color
         color = color
     )
 }
+
+/**
+ * Los colores de la app del móvil (naranja de trabajo y magenta de descanso) en vez del azul
+ * que trae Wear OS de serie: así el botón principal del reloj es del mismo color que el del móvil.
+ */
+private val BrandColors = Colors(
+    primary = Color(0xFFFF6A4D),
+    primaryVariant = Color(0xFFFF8A5C),
+    secondary = Color(0xFFFF4F86),
+    secondaryVariant = Color(0xFFFF2E6E),
+    onPrimary = Color(0xFF1A0E0A),
+    onSecondary = Color(0xFF1A0E0A)
+)
 
 const val PATH_STATE = "/gym/state"
 const val PATH_COMMAND = "/gym/command"

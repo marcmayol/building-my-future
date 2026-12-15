@@ -34,11 +34,14 @@ fun DisposableDataLayer(onState: (WearState) -> Unit) {
         // Carga el estado actual ya presente en la Data Layer (sesión en curso al abrir el reloj).
         dataClient.dataItems.addOnSuccessListener { buffer ->
             try {
-                for (item in buffer) {
-                    if (item.uri.path == PATH_STATE) {
-                        onState(parseState(DataMapItem.fromDataItem(item).dataMap))
-                    }
-                }
+                // Puede haber más de un estado: al cambiar de móvil, Wear OS conserva en el
+                // reloj el que publicó el móvil anterior, con la misma ruta. Aplicándolos todos
+                // ganaba el último de la lista, que podía ser ese resto viejo («sin entreno»)
+                // aunque el móvil de ahora tuviera una sesión en marcha. Vale el más reciente.
+                buffer.filter { it.uri.path == PATH_STATE }
+                    .map { DataMapItem.fromDataItem(it).dataMap }
+                    .maxByOrNull { it.getLong("ts", 0L) }
+                    ?.let { onState(parseState(it)) }
             } finally {
                 buffer.release()
             }
